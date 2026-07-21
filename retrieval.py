@@ -1,0 +1,406 @@
+"""
+retrieval.py
+
+A simple, beginner-friendly LangGraph pipeline for the UN Policies ChatBot.
+
+ingestion.py already chunked the PDFs and stored them (with embeddings) in
+a Chroma collection on disk. This file reads from that same collection and
+answers a query using 5 steps, wired together in a straight line - no
+loops, no conditional edges yet:
+
+    Query Planner (LLM) -> Retriever -> Policy Dependency Mapper -> Answer Generator (LLM) -> Citation Formatter -> End
+
+Usage:
+    python retrieval.py
+"""
+
+import re
+import sys
+from pathlib import Path
+from typing import TypedDict
+
+import chromadb
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_ollama import ChatOllama
+from langgraph.graph import END, START, StateGraph
+
+# --- Settings (must match ingestion.py) -------------------------------------
+
+BASE_DIR = Path(__file__).parent
+CHROMA_DIR = BASE_DIR / "chroma_db"
+COLLECTION_NAME = "un_policies"
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+SEMANTIC_TOP_K = 5   # how many semantic search results to fetch per query
+KEYWORD_TOP_K = 5    # how many keyword search results to fetch
+MAX_PLANNED_QUERIES = 3  # how many targeted searches the query planner generates
+
+# Local LLM (via Ollama) used to write the final answer. Swapping providers
+# later (e.g. Azure) only means changing get_llm() below - everything else
+# in the graph stays the same.
+OLLAMA_MODEL = "gpt-oss:20b"
+OLLAMA_BASE_URL = "http://localhost:11434"
+
+
+# --- 1. State ----------------------------------------------------------------
+# In LangGraph, "state" is just a dictionary that gets passed from node to
+# node. Each node reads whatever fields it needs and returns a dict of the
+# fields it wants to change; LangGraph merges that dict back into the
+# overall state before handing it to the next node.
+#
+# TypedDict documents the shape of that dictionary. LangGraph doesn't
+# require it, but it gives you autocomplete/type-checking and makes the
+# code easier to follow.
+
+class ChatState(TypedDict):
+    query: str                    # the user's question
+    search_queries: list[str]     # targeted searches written by the query planner node
+    retrieved_chunks: list[dict]  # chunks found by the retriever node
+    related_policies: list[str]   # other policy documents referenced by the chunks
+    llm_answer: str               # answer written by the LLM from the chunks
+    used_sources: list[str]       # sources the LLM actually relied on for the answer
+    final_answer: str             # the LLM answer, with sources appended
+
+
+# --- Shared helpers ------------------------------------------------------
+# Loading the embedding model and connecting to Chroma are both slow-ish,
+# so we do each only once and reuse the result.
+
+_embedder = None
+_collection = None
+_all_chunks = None
+_llm = None
+
+def get_embedder() -> HuggingFaceEmbeddings:
+    global _embedder
+    if _embedder is None:
+        _embedder = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL)
+    return _embedder
+
+
+def get_llm() -> ChatOllama:
+    """Connect to the local Ollama server running OLLAMA_MODEL.
+
+    This is the one place that knows which LLM backend we're using. To move
+    to a hosted provider (e.g. Azure OpenAI) later, only this function needs
+    to change - swap ChatOllama for that provider's chat model class.
+    """
+    global _llm
+    if _llm is None:
+        _llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL)
+    return _llm
+
+
+def get_collection():
+    """Connect to the same Chroma collection that ingestion.py filled."""
+    global _collection
+    if _collection is None:
+        client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+        _collection = client.get_or_create_collection(COLLECTION_NAME)
+    return _collection
+
+
+def get_all_chunks():
+    """Fetch every chunk's text + metadata once; reuse across nodes and questions."""
+    global _all_chunks
+    if _all_chunks is None:
+        _all_chunks = get_collection().get(include=["documents", "metadatas"])
+    return _all_chunks
+
+
+# --- 2. Node 1: Query Planner --------------------------------------------------
+# Instead of sending the user's raw question straight to Chroma, ask the LLM
+# to break it into a few *targeted* searches first - different phrasings or
+# sub-questions that each aim at one angle of what's being asked. Retrieving
+# for several focused queries and merging the results tends to surface more
+# relevant chunks than one broad, literal search, especially for questions
+# that touch more than one topic or use different wording than the source
+# documents.
+
+QUERY_PLANNER_SYSTEM_PROMPT = f"""
+You are a search query planner for a UN policy chatbot backed by a vector
+database of policy document chunks.
+
+Given the user's question, write up to {MAX_PLANNED_QUERIES} short, targeted
+search queries that together would help find the most relevant chunks to
+answer it. Each query should focus on a different angle, sub-topic, or
+phrasing of the question - not just repeat it.
+
+Output ONLY the queries, one per line, with no numbering, bullets, quotes,
+or extra commentary.
+"""
+
+def query_planner_node(state: ChatState) -> dict:
+    query = state["query"]
+
+    response = get_llm().invoke([
+        {"role": "system", "content": QUERY_PLANNER_SYSTEM_PROMPT},
+        {"role": "user", "content": f"User question: {query}"},
+    ])
+
+    # One planned query per non-empty line, stripped of stray bullets/numbering
+    # the model might add despite being asked not to.
+    planned = [
+        line.strip("-*0123456789. \t")
+        for line in response.content.splitlines()
+        if line.strip()
+    ]
+    planned = [q for q in planned if q][:MAX_PLANNED_QUERIES]
+
+    # Always keep the original question in the mix too, so a poor planner
+    # output never loses the one query we know is relevant.
+    if query not in planned:
+        planned.append(query)
+
+    return {"search_queries": planned}
+
+
+# --- 3. Node 2: Retriever -----------------------------------------------------
+# A LangGraph "node" is just a normal Python function that takes the state
+# and returns a dict of updates. This node does two kinds of search and
+# combines the results:
+#   - semantic search: embed each planned query, ask Chroma for the closest
+#     chunks, and merge the results across all planned queries
+#   - keyword search: a simple, literal word-match scan over every chunk,
+#     based on the original question as typed by the user
+
+def retriever_node(state: ChatState) -> dict:
+    query = state["query"]
+    collection = get_collection()
+    embedder = get_embedder()
+
+# zip() is a built-in Python function that takes multiple iterables (lists, tuples, etc.)
+# and pairs up their elements by position, one from each, into tuples
+# stopping when the shortest iterable runs out.
+
+    # --- semantic search, once per planned query ---
+    semantic_chunks = {}
+    for search_query in state["search_queries"]:
+        query_embedding = embedder.embed_query(search_query)
+        semantic_results = collection.query(
+            query_embeddings=[query_embedding],
+            n_results=SEMANTIC_TOP_K,
+        )
+
+        for doc_id, text, metadata in zip(
+            semantic_results["ids"][0],
+            semantic_results["documents"][0],
+            semantic_results["metadatas"][0],
+        ):
+            # setdefault so the first (highest-ranked) hit for a chunk wins if
+            # more than one planned query happens to surface the same chunk.
+            semantic_chunks.setdefault(doc_id, {
+                "id": doc_id,
+                "text": text,
+                "source": metadata.get("source", "unknown"),
+                "found_by": "semantic",
+            })
+
+    # --- keyword search ---
+    # Pull every chunk once and keep the ones containing any query word.
+    # Intentionally simple (no ranking, no stemming) - good enough as a
+    # first pass, and it catches exact terms semantic search can miss.
+    all_chunks = get_all_chunks()
+    query_words = {w.lower() for w in query.split() if len(w) > 2}
+
+    keyword_chunks = []
+    for doc_id, text, metadata in zip(
+        all_chunks["ids"], all_chunks["documents"], all_chunks["metadatas"]
+    ):
+        text_lower = text.lower()
+        if any(word in text_lower for word in query_words):
+            keyword_chunks.append({
+                "id": doc_id,
+                "text": text,
+                "source": metadata.get("source", "unknown"),
+                "found_by": "keyword",
+            })
+            if len(keyword_chunks) >= KEYWORD_TOP_K:
+                break
+
+    # --- combine both result sets, skipping duplicate chunk ids ---
+    combined = dict(semantic_chunks)
+    for chunk in keyword_chunks:
+        combined.setdefault(chunk["id"], chunk)
+
+    return {"retrieved_chunks": list(combined.values())}
+
+
+# --- 4. Node 3: Policy Dependency Mapper --------------------------------------
+# Looks at the text of every retrieved chunk and checks whether it mentions
+# another policy document by name. Every unique "source" filename already
+# stored in Chroma is treated as a known policy name, then we do a simple
+# substring check - no NLP required for a first version.
+
+def policy_dependency_mapper_node(state: ChatState) -> dict:
+    all_metadata = get_all_chunks()["metadatas"]
+    known_sources = {meta.get("source", "") for meta in all_metadata if meta.get("source")}
+
+    related = set()
+    for chunk in state["retrieved_chunks"]:
+        text_lower = chunk["text"].lower()
+        for source_name in known_sources:
+            if source_name == chunk["source"]:
+                continue  # a chunk referencing its own document isn't a "dependency"
+
+            # Compare using the filename without extension/underscores so
+            # names like "sick_leave.consolidated" still match loosely.
+            name_hint = Path(source_name).stem.replace("_", " ").replace(".", " ").lower()
+            if name_hint and name_hint in text_lower:
+                related.add(source_name)
+
+    return {"related_policies": sorted(related)}
+
+
+# --- 5. Node 4: Answer Generator ----------------------------------------------
+# This is where the LLM comes in. Everything before this node just found and
+# organized information; this node asks the LLM to actually read the
+# retrieved chunks and write an answer to the user's question, grounded in
+# that text. We also ask it to report which excerpt numbers it actually
+# relied on, so the source list downstream reflects what was used - not
+# just everything that was handed to it.
+
+ANSWER_SYSTEM_PROMPT = """
+You are a helpful assistant answering questions about UN policies.
+
+Answer the user's question directly, using ONLY the provided policy excerpts.
+If the excerpts do not contain enough information to answer, say so plainly
+instead of guessing.
+
+Write the answer as plain paragraphs or a simple bullet list. Do not use
+Markdown tables. Keep the answer concise.
+
+After the answer, on its own final line, list the excerpt numbers you actually
+relied on to write the answer, in this exact format:
+
+USED_EXCERPTS: 1, 3
+
+If none of the excerpts were useful, write:
+
+USED_EXCERPTS: none
+"""
+
+USED_EXCERPTS_PATTERN = re.compile(r"USED_EXCERPTS:\s*(.*)", re.IGNORECASE)
+
+def answer_generator_node(state: ChatState) -> dict:
+    chunks = state["retrieved_chunks"]
+    if not chunks:
+        return {
+            "llm_answer": "No relevant chunks were found for this question.",
+            "used_sources": [],
+        }
+
+    excerpts = "\n\n".join(
+        f"[{i}] (source: {chunk['source']})\n{chunk['text']}"
+        for i, chunk in enumerate(chunks, start=1)
+    )
+
+    user_prompt = (
+        f"Question: {state['query']}\n\n"
+        f"Policy excerpts:\n{excerpts}"
+    )
+
+    response = get_llm().invoke([
+        {"role": "system", "content": ANSWER_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ])
+    answer = response.content
+
+    # Strip the "USED_EXCERPTS: 1, 3" line off the end and turn the excerpt
+    # numbers into the source filenames they came from, de-duplicated and in
+    # the order the model listed them. If the model said "none" or the line
+    # is missing/unparsable, used_sources stays empty - we'd rather show no
+    # sources than guess, and the answer text should already say the
+    # excerpts weren't enough to answer (per the system prompt).
+    used_sources = []
+    match = USED_EXCERPTS_PATTERN.search(answer)
+    if match:
+        answer = answer[:match.start()].rstrip()
+        for number in re.findall(r"\d+", match.group(1)):
+            index = int(number)
+            if 1 <= index <= len(chunks):
+                source = chunks[index - 1]["source"]
+                if source not in used_sources:
+                    used_sources.append(source)
+
+    return {"llm_answer": answer, "used_sources": used_sources}
+
+
+# --- 6. Node 5: Citation Formatter --------------------------------------------
+# Appends the source list to the LLM's answer: only the sources the LLM
+# actually used (from answer_generator_node), followed by any related
+# policies found by the mapper node.
+
+def citation_formatter_node(state: ChatState) -> dict:
+    lines = [state["llm_answer"], ""]
+
+    if state["used_sources"]:
+        lines.append("Sources:")
+        for source in state["used_sources"]:
+            lines.append(f"- {source}")
+
+    if state["related_policies"]:
+        lines.append("")
+        lines.append("Related policies referenced in these chunks:")
+        for policy in state["related_policies"]:
+            lines.append(f"- {policy}")
+
+    return {"final_answer": "\n".join(lines)}
+
+
+# --- 7. Build the graph --------------------------------------------------------
+# StateGraph(ChatState) starts a new graph whose state follows the
+# ChatState shape defined above.
+#   - add_node(name, function)   registers a node under a name
+#   - add_edge(from, to)         draws a straight arrow from one node to the next
+#   - START / END                built-in markers for "graph entry" and "graph exit"
+#   - compile()                  turns the graph definition into something runnable
+
+def build_graph():
+    graph = StateGraph(ChatState)
+
+    graph.add_node("query_planner", query_planner_node)
+    graph.add_node("retriever", retriever_node)
+    graph.add_node("policy_dependency_mapper", policy_dependency_mapper_node)
+    graph.add_node("answer_generator", answer_generator_node)
+    graph.add_node("citation_formatter", citation_formatter_node)
+
+    graph.add_edge(START, "query_planner")
+    graph.add_edge("query_planner", "retriever")
+    graph.add_edge("retriever", "policy_dependency_mapper")
+    graph.add_edge("policy_dependency_mapper", "answer_generator")
+    graph.add_edge("answer_generator", "citation_formatter")
+    graph.add_edge("citation_formatter", END)
+
+    return graph.compile()
+
+
+# --- 8. Interactive loop ----------------------------------------------------
+# Keeps the process (and its cached model/collection/chunks) alive so you can
+# ask multiple questions in a row without restarting the script. Each
+# question is still answered independently - there's no memory between them.
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+
+    app = build_graph()
+
+    print("UN Policies ChatBot - type 'exit' or 'quit' to stop.\n")
+    while True:
+        query = input("Ask a question: ").strip()
+        if query.lower() in ("exit", "quit"):
+            break
+        if not query:
+            continue
+
+        result = app.invoke({
+            "query": query,
+            "search_queries": [],
+            "retrieved_chunks": [],
+            "related_policies": [],
+            "llm_answer": "",
+            "used_sources": [],
+            "final_answer": "",
+        })
+
+        print("\n" + result["final_answer"] + "\n")

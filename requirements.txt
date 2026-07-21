@@ -1,0 +1,21 @@
+# Vector store
+chromadb==1.5.9
+
+# PDF parsing + chunking
+docling==2.111.0
+
+# Embeddings + local LLM (via Ollama)
+langchain-huggingface==1.2.2
+langchain-ollama==1.1.0
+sentence-transformers==5.6.0
+
+# Pipeline orchestration
+langgraph==1.2.6
+
+# Excel ingestion report (generate_report.py)
+pandas==3.0.3
+openpyxl==3.1.5
+
+# Note: installing the packages above will also pull in "torch" as a
+# transitive dependency (needed by sentence-transformers). It's a large
+# download (~1-2 GB) - this is expected, not an error.
