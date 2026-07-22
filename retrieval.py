@@ -5,10 +5,16 @@ A simple, beginner-friendly LangGraph pipeline for the UN Policies ChatBot.
 
 ingestion.py already chunked the PDFs and stored them (with embeddings) in
 a Chroma collection on disk. This file reads from that same collection and
-answers a query using 5 steps, wired together in a straight line - no
-loops, no conditional edges yet:
+answers a query using these steps:
 
-    Query Planner (LLM) -> Retriever -> Policy Dependency Mapper -> Answer Generator (LLM) -> Citation Formatter -> End
+    Query Planner (LLM) -> Retriever -> [in scope?] -> Policy Dependency Mapper -> Answer Generator (LLM) -> Citation Formatter -> End
+                                       -> [out of scope] -> Out of Scope Response -> End
+
+There is one conditional edge, right after the Retriever: if none of the
+retrieved chunks are actually close to the question (see SCOPE_DISTANCE_THRESHOLD
+below), the graph skips Answer Generator entirely and returns a fixed
+"not covered by these documents" response instead of asking the LLM to
+write an answer from irrelevant chunks.
 
 Usage:
     python retrieval.py
@@ -35,6 +41,21 @@ SEMANTIC_TOP_K = 5   # how many semantic search results to fetch per query
 KEYWORD_TOP_K = 5    # how many keyword search results to fetch
 MAX_PLANNED_QUERIES = 3  # how many targeted searches the query planner generates
 
+# Chroma's collection.query() always returns your top-K *nearest* chunks,
+# even if none of them are actually relevant - there's no "no match" result.
+# The "distance" number it also returns (lower = more similar) is how we
+# tell "closest of a bad bunch" apart from "actually relevant". This
+# collection was created without an explicit "hnsw:space" setting, so it
+# uses Chroma's default distance function (squared L2, not cosine) - the
+# numbers below are NOT 0-1 similarity scores.
+#
+# IMPORTANT: this default value is a rough starting guess, not a calibrated
+# number. Before trusting it, run a handful of known-relevant and
+# known-irrelevant questions through the pipeline, print the resulting
+# best_distance, and pick a threshold that actually separates the two
+# groups for this embedding model + these documents.
+SCOPE_DISTANCE_THRESHOLD = 1.2
+
 # Local LLM (via Ollama) used to write the final answer. Swapping providers
 # later (e.g. Azure) only means changing get_llm() below - everything else
 # in the graph stays the same.
@@ -56,6 +77,7 @@ class ChatState(TypedDict):
     query: str                    # the user's question
     search_queries: list[str]     # targeted searches written by the query planner node
     retrieved_chunks: list[dict]  # chunks found by the retriever node
+    best_distance: float | None   # closest semantic match distance (lower = more similar); None if no semantic hits at all
     related_policies: list[str]   # other policy documents referenced by the chunks
     llm_answer: str               # answer written by the LLM from the chunks
     used_sources: list[str]       # sources the LLM actually relied on for the answer
@@ -163,6 +185,10 @@ def query_planner_node(state: ChatState) -> dict:
 #     chunks, and merge the results across all planned queries
 #   - keyword search: a simple, literal word-match scan over every chunk,
 #     based on the original question as typed by the user
+#
+# It also tracks the single best (lowest) semantic distance seen across all
+# planned queries, in "best_distance" - the conditional edge right after this
+# node uses that number to decide whether the question is even in scope.
 
 def retriever_node(state: ChatState) -> dict:
     query = state["query"]
@@ -175,6 +201,7 @@ def retriever_node(state: ChatState) -> dict:
 
     # --- semantic search, once per planned query ---
     semantic_chunks = {}
+    best_distance = None
     for search_query in state["search_queries"]:
         query_embedding = embedder.embed_query(search_query)
         semantic_results = collection.query(
@@ -182,19 +209,26 @@ def retriever_node(state: ChatState) -> dict:
             n_results=SEMANTIC_TOP_K,
         )
 
-        for doc_id, text, metadata in zip(
+        for doc_id, text, metadata, distance in zip(
             semantic_results["ids"][0],
             semantic_results["documents"][0],
             semantic_results["metadatas"][0],
+            semantic_results["distances"][0],
         ):
-            # setdefault so the first (highest-ranked) hit for a chunk wins if
-            # more than one planned query happens to surface the same chunk.
-            semantic_chunks.setdefault(doc_id, {
-                "id": doc_id,
-                "text": text,
-                "source": metadata.get("source", "unknown"),
-                "found_by": "semantic",
-            })
+            if best_distance is None or distance < best_distance:
+                best_distance = distance
+
+            # Keep the lowest (best) distance seen for a chunk if more than
+            # one planned query happens to surface the same chunk.
+            existing = semantic_chunks.get(doc_id)
+            if existing is None or distance < existing["distance"]:
+                semantic_chunks[doc_id] = {
+                    "id": doc_id,
+                    "text": text,
+                    "source": metadata.get("source", "unknown"),
+                    "found_by": "semantic",
+                    "distance": distance,
+                }
 
     # --- keyword search ---
     # Pull every chunk once and keep the ones containing any query word.
@@ -223,7 +257,34 @@ def retriever_node(state: ChatState) -> dict:
     for chunk in keyword_chunks:
         combined.setdefault(chunk["id"], chunk)
 
-    return {"retrieved_chunks": list(combined.values())}
+    return {"retrieved_chunks": list(combined.values()), "best_distance": best_distance}
+
+
+# --- 3b. Routing: is the question even in scope? -------------------------------
+# A conditional edge doesn't run its own retrieval or LLM call - it just
+# looks at the state produced by the node before it (here, retriever_node's
+# best_distance) and decides which node runs next. Retrieval already ran
+# unconditionally above; this only decides whether it's worth spending an
+# Answer Generator LLM call on what was found.
+
+def route_after_retrieval(state: ChatState) -> str:
+    if state["best_distance"] is None or state["best_distance"] > SCOPE_DISTANCE_THRESHOLD:
+        return "out_of_scope_response"
+    return "policy_dependency_mapper"
+
+
+# --- 3c. Node: Out of Scope Response --------------------------------------------
+# Reached only when nothing retrieved was actually close to the question.
+# Returns a fixed, honest answer instead of letting the LLM improvise from
+# irrelevant chunks - no LLM call happens on this path.
+
+def out_of_scope_response_node(state: ChatState) -> dict:
+    return {
+        "final_answer": (
+            "This question does not appear to be covered by the ingested "
+            "UN policy documents, so no answer was generated."
+        )
+    }
 
 
 # --- 4. Node 3: Policy Dependency Mapper --------------------------------------
@@ -353,6 +414,9 @@ def citation_formatter_node(state: ChatState) -> dict:
 # ChatState shape defined above.
 #   - add_node(name, function)   registers a node under a name
 #   - add_edge(from, to)         draws a straight arrow from one node to the next
+#   - add_conditional_edges(from, router, {label: to, ...})
+#                                after "from" runs, calls router(state) to get a
+#                                label, then goes to whichever node that label maps to
 #   - START / END                built-in markers for "graph entry" and "graph exit"
 #   - compile()                  turns the graph definition into something runnable
 
@@ -364,13 +428,22 @@ def build_graph():
     graph.add_node("policy_dependency_mapper", policy_dependency_mapper_node)
     graph.add_node("answer_generator", answer_generator_node)
     graph.add_node("citation_formatter", citation_formatter_node)
+    graph.add_node("out_of_scope_response", out_of_scope_response_node)
 
     graph.add_edge(START, "query_planner")
     graph.add_edge("query_planner", "retriever")
-    graph.add_edge("retriever", "policy_dependency_mapper")
+    graph.add_conditional_edges(
+        "retriever",
+        route_after_retrieval,
+        {
+            "policy_dependency_mapper": "policy_dependency_mapper",
+            "out_of_scope_response": "out_of_scope_response",
+        },
+    )
     graph.add_edge("policy_dependency_mapper", "answer_generator")
     graph.add_edge("answer_generator", "citation_formatter")
     graph.add_edge("citation_formatter", END)
+    graph.add_edge("out_of_scope_response", END)
 
     return graph.compile()
 
@@ -397,6 +470,7 @@ if __name__ == "__main__":
             "query": query,
             "search_queries": [],
             "retrieved_chunks": [],
+            "best_distance": None,
             "related_policies": [],
             "llm_answer": "",
             "used_sources": [],
