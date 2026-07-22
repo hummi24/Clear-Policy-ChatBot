@@ -231,26 +231,31 @@ def retriever_node(state: ChatState) -> dict:
                 }
 
     # --- keyword search ---
-    # Pull every chunk once and keep the ones containing any query word.
-    # Intentionally simple (no ranking, no stemming) - good enough as a
-    # first pass, and it catches exact terms semantic search can miss.
+    # Score every chunk by how many distinct query words it contains
+    # (substring match), then keep the top KEYWORD_TOP_K by that score - a
+    # chunk matching more query words ranks above one matching fewer,
+    # regardless of where it sits in the collection. Intentionally simple
+    # (no stemming, no term weighting) - good enough as a first pass, and it
+    # catches exact terms semantic search can miss.
     all_chunks = get_all_chunks()
     query_words = {w.lower() for w in query.split() if len(w) > 2}
 
-    keyword_chunks = []
+    scored_keyword_chunks = []
     for doc_id, text, metadata in zip(
         all_chunks["ids"], all_chunks["documents"], all_chunks["metadatas"]
     ):
         text_lower = text.lower()
-        if any(word in text_lower for word in query_words):
-            keyword_chunks.append({
+        match_count = sum(1 for word in query_words if word in text_lower)
+        if match_count > 0:
+            scored_keyword_chunks.append((match_count, {
                 "id": doc_id,
                 "text": text,
                 "source": metadata.get("source", "unknown"),
                 "found_by": "keyword",
-            })
-            if len(keyword_chunks) >= KEYWORD_TOP_K:
-                break
+            }))
+
+    scored_keyword_chunks.sort(key=lambda pair: pair[0], reverse=True)
+    keyword_chunks = [chunk for _, chunk in scored_keyword_chunks[:KEYWORD_TOP_K]]
 
     # --- combine both result sets, skipping duplicate chunk ids ---
     combined = dict(semantic_chunks)

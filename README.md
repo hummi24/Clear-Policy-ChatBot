@@ -12,8 +12,9 @@ Two separate scripts, run in order:
 ingestion.py:   PDFs ("UN docs/") -> Docling (extract + chunk) -> chunks.md
                                                                 -> Chroma vector store
 
-retrieval.py:   Query Planner (LLM) -> Retriever -> Policy Dependency Mapper
-                -> Answer Generator (LLM) -> Citation Formatter -> answer
+retrieval.py:   Query Planner (LLM) -> Retriever -> [in scope?] -> Policy Dependency Mapper
+                                                   -> Answer Generator (LLM) -> Citation Formatter -> answer
+                                    -> [out of scope] -> fixed "not covered" response
 ```
 
 **Ingestion** (`ingestion.py`) only needs to be run once, and again whenever
@@ -29,13 +30,18 @@ question at a time against that same Chroma collection:
    differently-angled search queries, instead of searching on the raw
    question alone.
 2. **Retriever** - runs semantic search (once per planned query) plus a
-   simple keyword scan, and merges/dedupes the results.
-3. **Policy Dependency Mapper** - checks whether the retrieved text mentions
+   simple keyword scan, and merges/dedupes the results. It also tracks the
+   single closest semantic distance seen across all planned queries.
+3. **Scope check** - a conditional edge (no LLM call) that looks at that
+   closest distance. If nothing retrieved is actually close to the question,
+   the graph skips straight to a fixed "not covered by these documents"
+   response instead of asking the LLM to answer from irrelevant chunks.
+4. **Policy Dependency Mapper** - checks whether the retrieved text mentions
    any other known policy document by name (plain string matching, no AI).
-4. **Answer Generator** (LLM) - writes an answer using only the retrieved
+5. **Answer Generator** (LLM) - writes an answer using only the retrieved
    excerpts, and reports which excerpts it actually relied on.
-5. **Citation Formatter** - appends the sources actually used, plus any
-   related policies found in step 3.
+6. **Citation Formatter** - appends the sources actually used, plus any
+   related policies found in step 4.
 
 No memory is kept between questions; each one is answered independently.
 
@@ -87,8 +93,10 @@ UN Policies ChatBot/
   Ollama model in use (`gpt-oss:20b` by default, set in `retrieval.py`).
 - No access-control/role filtering - anyone using the chatbot can retrieve
   from any ingested document.
-- No automated relevance/abstention check yet - an off-topic question may
-  still return the closest (but irrelevant) chunks rather than a clean
-  refusal.
+- The relevance/abstention check compares the closest semantic distance
+  against `SCOPE_DISTANCE_THRESHOLD` (`retrieval.py`), which is currently a
+  rough starting guess, not a calibrated number - it should be tuned against
+  known-relevant and known-irrelevant questions for this embedding model and
+  document set before being trusted.
 - No evaluation/test suite yet to measure answer quality against a known
   set of questions.
