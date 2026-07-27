@@ -1,8 +1,9 @@
 # UN Policies ChatBot
 
-A local, retrieval-augmented chatbot that answers questions about a set of UN
-policy PDFs. Everything runs locally: PDF parsing, embeddings, the vector
-store, and the LLM itself (via Ollama) - no cloud API keys required.
+A retrieval-augmented chatbot that answers questions about a set of UN policy
+PDFs. PDF parsing, embeddings, and the vector store all run locally; the LLM
+that plans searches and writes answers runs on **Ollama Cloud** (see
+[Setup](#setup)) rather than on this machine's CPU/GPU.
 
 ## How it works
 
@@ -12,9 +13,10 @@ Two separate scripts, run in order:
 ingestion.py:   PDFs ("UN docs/") -> Docling (extract + chunk) -> chunks.md
                                                                 -> Chroma vector store
 
-retrieval.py:   Query Planner (LLM) -> Retriever -> [in scope?] -> Policy Dependency Mapper
+retrieval.py:   Query Planner (LLM) -> Retriever -> [in scope?] -> Retrieval Grader (LLM) -> [good enough?] -> Policy Dependency Mapper
                                                    -> Answer Generator (LLM) -> Citation Formatter -> answer
                                     -> [out of scope] -> fixed "not covered" response
+                                                                            -> [not good enough, retries left] -> back to Query Planner
 ```
 
 **Ingestion** (`ingestion.py`) only needs to be run once, and again whenever
@@ -36,30 +38,46 @@ question at a time against that same Chroma collection:
    closest distance. If nothing retrieved is actually close to the question,
    the graph skips straight to a fixed "not covered by these documents"
    response instead of asking the LLM to answer from irrelevant chunks.
-4. **Policy Dependency Mapper** - checks whether the retrieved text mentions
+4. **Retrieval Grader** (LLM) - for chunks that did pass the scope check,
+   asks the LLM directly whether they actually contain enough to answer the
+   question. If not, and fewer than `MAX_RETRIEVAL_RETRIES` retries have been
+   used, the graph loops back to the Query Planner to try different search
+   queries. Once retries run out, it proceeds anyway rather than looping
+   forever - relying on the Answer Generator's own instruction to say so
+   plainly if the excerpts still aren't enough.
+5. **Policy Dependency Mapper** - checks whether the retrieved text mentions
    any other known policy document by name (plain string matching, no AI).
-5. **Answer Generator** (LLM) - writes an answer using only the retrieved
+6. **Answer Generator** (LLM) - writes an answer using only the retrieved
    excerpts, and reports which excerpts it actually relied on.
-6. **Citation Formatter** - appends the sources actually used, plus any
-   related policies found in step 4.
+7. **Citation Formatter** - appends the sources actually used, plus any
+   related policies found in step 5.
 
 No memory is kept between questions; each one is answered independently.
 
 ## Setup
 
-1. Install [Ollama](https://ollama.com) and pull the model used for
-   answering questions:
+1. Install [Ollama](https://ollama.com), then sign in once to enable Ollama
+   Cloud (needs a free account at ollama.com):
    ```bash
-   ollama pull gpt-oss:20b
+   ollama signin
+   ollama pull gpt-oss:120b-cloud
    ollama serve
    ```
+   `ollama serve` still needs to be running locally - it's the local daemon
+   that proxies `-cloud` model requests to Ollama's servers, not an inference
+   process itself. For headless/non-interactive setups where `ollama signin`
+   isn't possible, create an API key at ollama.com/settings/keys and set
+   `OLLAMA_API_KEY` in `.env` instead (see step 3).
 2. Create a virtual environment and install dependencies:
    ```bash
    python -m venv .venv
    .venv\Scripts\activate      # Windows
    pip install -r requirements.txt
    ```
-3. Put your source PDFs in `UN docs/`.
+3. Copy `.env.example` to `.env` and fill in any values you need
+   (`OLLAMA_API_KEY` for headless auth, `LANGSMITH_API_KEY` for tracing -
+   see [Tracing](#tracing-optional)). `.env` is gitignored.
+4. Put your source PDFs in `UN docs/`.
 
 ## Usage
 
@@ -71,6 +89,23 @@ python generate_report.py   # optional: Excel summary of document/chunk stats
 
 `retrieval.py` starts an interactive prompt - type a question, get an
 answer with sources, type `exit` or `quit` to stop.
+
+## Tracing (optional)
+
+To see exactly how each question is handled - which search queries the
+Query Planner wrote, what the Retrieval Grader decided, whether it looped
+back, what the Answer Generator saw - set these in `.env` (see
+`.env.example`):
+
+```
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=<your key from smith.langchain.com>
+LANGSMITH_PROJECT=un-policies-chatbot
+```
+
+No code changes are needed beyond loading `.env`: LangChain/LangGraph trace
+automatically once these are set. Leave `LANGSMITH_TRACING` unset to run
+with no tracing at all, at no cost.
 
 ## Folder structure
 
@@ -89,8 +124,9 @@ UN Policies ChatBot/
 
 ## Known limitations
 
-- Single local LLM, no cloud fallback - answer quality depends on the
-  Ollama model in use (`gpt-oss:20b` by default, set in `retrieval.py`).
+- Answer quality depends on the Ollama Cloud model in use
+  (`gpt-oss:120b-cloud` by default, set in `retrieval.py`) and now requires
+  network access and an ollama.com account - there is no offline fallback.
 - No access-control/role filtering - anyone using the chatbot can retrieve
   from any ingested document.
 - The relevance/abstention check compares the closest semantic distance
@@ -98,5 +134,9 @@ UN Policies ChatBot/
   rough starting guess, not a calibrated number - it should be tuned against
   known-relevant and known-irrelevant questions for this embedding model and
   document set before being trusted.
+- If the Retrieval Grader still isn't satisfied after `MAX_RETRIEVAL_RETRIES`
+  attempts, the graph proceeds anyway rather than abstaining outright - a
+  weak/irrelevant answer is possible in that case if the Answer Generator
+  doesn't reliably follow its "say so plainly if insufficient" instruction.
 - No evaluation/test suite yet to measure answer quality against a known
   set of questions.

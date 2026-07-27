@@ -7,14 +7,18 @@ ingestion.py already chunked the PDFs and stored them (with embeddings) in
 a Chroma collection on disk. This file reads from that same collection and
 answers a query using these steps:
 
-    Query Planner (LLM) -> Retriever -> [in scope?] -> Policy Dependency Mapper -> Answer Generator (LLM) -> Citation Formatter -> End
+    Query Planner (LLM) -> Retriever -> [in scope?] -> Retrieval Grader (LLM) -> [good enough?] -> Policy Dependency Mapper -> Answer Generator (LLM) -> Citation Formatter -> End
                                        -> [out of scope] -> Out of Scope Response -> End
+                                                          -> [not good enough, retries left] -> back to Query Planner
 
-There is one conditional edge, right after the Retriever: if none of the
+There are two conditional edges. Right after the Retriever: if none of the
 retrieved chunks are actually close to the question (see SCOPE_DISTANCE_THRESHOLD
-below), the graph skips Answer Generator entirely and returns a fixed
-"not covered by these documents" response instead of asking the LLM to
-write an answer from irrelevant chunks.
+below), the graph skips straight to a fixed "not covered by these documents"
+response instead of asking the LLM to answer from irrelevant chunks. Then,
+right after the Retrieval Grader: if the chunks *are* in scope but the LLM
+judges them insufficient to actually answer the question, the graph loops
+back to the Query Planner (up to MAX_RETRIEVAL_RETRIES times) so it can try
+different search queries, instead of pushing ahead with a weak answer.
 
 Usage:
     python retrieval.py
@@ -26,9 +30,16 @@ from pathlib import Path
 from typing import TypedDict
 
 import chromadb
+from dotenv import load_dotenv
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from langgraph.graph import END, START, StateGraph
+
+# Loads .env into os.environ if present (OLLAMA_API_KEY, LANGSMITH_* vars).
+# LangSmith tracing itself needs no code beyond this: once LANGSMITH_TRACING,
+# LANGSMITH_API_KEY, etc. are set, LangChain/LangGraph trace automatically -
+# see README "Tracing" section for setup.
+load_dotenv()
 
 # --- Settings (must match ingestion.py) -------------------------------------
 
@@ -40,6 +51,7 @@ EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 SEMANTIC_TOP_K = 5   # how many semantic search results to fetch per query
 KEYWORD_TOP_K = 5    # how many keyword search results to fetch
 MAX_PLANNED_QUERIES = 3  # how many targeted searches the query planner generates
+MAX_RETRIEVAL_RETRIES = 2  # how many times to re-run query planner if retrieval grades "not good enough"
 
 # Chroma's collection.query() always returns your top-K *nearest* chunks,
 # even if none of them are actually relevant - there's no "no match" result.
@@ -56,10 +68,16 @@ MAX_PLANNED_QUERIES = 3  # how many targeted searches the query planner generate
 # groups for this embedding model + these documents.
 SCOPE_DISTANCE_THRESHOLD = 1.2
 
-# Local LLM (via Ollama) used to write the final answer. Swapping providers
-# later (e.g. Azure) only means changing get_llm() below - everything else
-# in the graph stays the same.
-OLLAMA_MODEL = "gpt-oss:20b"
+# LLM used to write the final answer, run via Ollama. This is now a Ollama
+# Cloud model ("-cloud" suffix) instead of a local one: inference happens on
+# Ollama's servers, not this machine's CPU/GPU, but the client code is
+# unchanged - the local Ollama daemon transparently proxies "-cloud" model
+# requests to the cloud. One-time setup: run `ollama signin` (or set
+# OLLAMA_API_KEY in .env for headless/non-interactive auth), then
+# `ollama pull gpt-oss:120b-cloud`. Swapping providers entirely (e.g. Azure,
+# Anthropic) later only means changing get_llm() below - everything else in
+# the graph stays the same.
+OLLAMA_MODEL = "gpt-oss:120b-cloud"
 OLLAMA_BASE_URL = "http://localhost:11434"
 
 
@@ -78,6 +96,8 @@ class ChatState(TypedDict):
     search_queries: list[str]     # targeted searches written by the query planner node
     retrieved_chunks: list[dict]  # chunks found by the retriever node
     best_distance: float | None   # closest semantic match distance (lower = more similar); None if no semantic hits at all
+    retrieval_attempts: int       # how many times retrieval has been graded (caps the query-planner retry loop)
+    retrieval_good: bool          # whether the retrieval grader judged retrieved_chunks sufficient to answer
     related_policies: list[str]   # other policy documents referenced by the chunks
     llm_answer: str               # answer written by the LLM from the chunks
     used_sources: list[str]       # sources the LLM actually relied on for the answer
@@ -275,7 +295,7 @@ def retriever_node(state: ChatState) -> dict:
 def route_after_retrieval(state: ChatState) -> str:
     if state["best_distance"] is None or state["best_distance"] > SCOPE_DISTANCE_THRESHOLD:
         return "out_of_scope_response"
-    return "policy_dependency_mapper"
+    return "in_scope"
 
 
 # --- 3c. Node: Out of Scope Response --------------------------------------------
@@ -290,6 +310,75 @@ def out_of_scope_response_node(state: ChatState) -> dict:
             "UN policy documents, so no answer was generated."
         )
     }
+
+
+# --- 3d. Node: Retrieval Grader -------------------------------------------------
+# The scope check above only asks "is anything retrieved even close to the
+# question?" using a raw distance number - it doesn't know whether the
+# retrieved text actually contains enough to answer it. This node asks the
+# LLM that question directly. If it says no, the graph loops back to the
+# Query Planner to try different search queries, instead of pushing ahead
+# to Answer Generator with weak material.
+
+RETRIEVAL_GRADER_SYSTEM_PROMPT = """
+You are grading whether retrieved policy document excerpts contain enough
+information to answer a user's question.
+
+Look at the question and the excerpts below. Judge whether the excerpts,
+taken together, contain enough relevant content to actually answer the
+question - not just related keywords or a similar topic, but real content
+that addresses it.
+
+Respond with exactly one line, in this exact format:
+
+GOOD: yes
+
+or
+
+GOOD: no
+
+Do not explain your reasoning.
+"""
+
+GOOD_PATTERN = re.compile(r"GOOD:\s*(yes|no)", re.IGNORECASE)
+
+def retrieval_grader_node(state: ChatState) -> dict:
+    chunks = state["retrieved_chunks"]
+    attempts = state["retrieval_attempts"] + 1
+
+    if not chunks:
+        return {"retrieval_good": False, "retrieval_attempts": attempts}
+
+    excerpts = "\n\n".join(
+        f"[{i}] {chunk['text']}" for i, chunk in enumerate(chunks, start=1)
+    )
+    user_prompt = f"Question: {state['query']}\n\nRetrieved excerpts:\n{excerpts}"
+
+    response = get_llm().invoke([
+        {"role": "system", "content": RETRIEVAL_GRADER_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ])
+
+    match = GOOD_PATTERN.search(response.content)
+    good = bool(match) and match.group(1).lower() == "yes"
+
+    return {"retrieval_good": good, "retrieval_attempts": attempts}
+
+
+# --- 3e. Routing: is the retrieval good enough? ---------------------------------
+# If the grader says the chunks are good, move on as normal. If not, retry by
+# looping back to the Query Planner - but only up to MAX_RETRIEVAL_RETRIES
+# times. Once that cap is hit, give up gracefully: proceed anyway with
+# whatever was retrieved, and let Answer Generator's own instruction to
+# "say so plainly" if the excerpts are insufficient (see ANSWER_SYSTEM_PROMPT
+# below) be the fallback, rather than looping forever.
+
+def route_after_retrieval_grade(state: ChatState) -> str:
+    if state["retrieval_good"]:
+        return "good"
+    if state["retrieval_attempts"] >= MAX_RETRIEVAL_RETRIES:
+        return "good"
+    return "retry"
 
 
 # --- 4. Node 3: Policy Dependency Mapper --------------------------------------
@@ -430,6 +519,7 @@ def build_graph():
 
     graph.add_node("query_planner", query_planner_node)
     graph.add_node("retriever", retriever_node)
+    graph.add_node("retrieval_grader", retrieval_grader_node)
     graph.add_node("policy_dependency_mapper", policy_dependency_mapper_node)
     graph.add_node("answer_generator", answer_generator_node)
     graph.add_node("citation_formatter", citation_formatter_node)
@@ -441,8 +531,16 @@ def build_graph():
         "retriever",
         route_after_retrieval,
         {
-            "policy_dependency_mapper": "policy_dependency_mapper",
+            "in_scope": "retrieval_grader",
             "out_of_scope_response": "out_of_scope_response",
+        },
+    )
+    graph.add_conditional_edges(
+        "retrieval_grader",
+        route_after_retrieval_grade,
+        {
+            "good": "policy_dependency_mapper",
+            "retry": "query_planner",
         },
     )
     graph.add_edge("policy_dependency_mapper", "answer_generator")
@@ -476,6 +574,8 @@ if __name__ == "__main__":
             "search_queries": [],
             "retrieved_chunks": [],
             "best_distance": None,
+            "retrieval_attempts": 0,
+            "retrieval_good": False,
             "related_policies": [],
             "llm_answer": "",
             "used_sources": [],

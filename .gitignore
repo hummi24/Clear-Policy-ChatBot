@@ -6,3 +6,6 @@ chroma_db/
 
 # Local Claude Code settings (machine/user-specific)
 .claude/settings.local.json
+
+# Secrets (Ollama Cloud / LangSmith API keys) - see .env.example
+.env
