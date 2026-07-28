@@ -100,7 +100,7 @@ class ChatState(TypedDict):
     retrieval_good: bool          # whether the retrieval grader judged retrieved_chunks sufficient to answer
     related_policies: list[str]   # other policy documents referenced by the chunks
     llm_answer: str               # answer written by the LLM from the chunks
-    used_sources: list[str]       # sources the LLM actually relied on for the answer
+    used_sources: list[dict]      # sources the LLM actually relied on: [{"source": ..., "page": ...}]
     final_answer: str             # the LLM answer, with sources appended
 
 
@@ -246,6 +246,7 @@ def retriever_node(state: ChatState) -> dict:
                     "id": doc_id,
                     "text": text,
                     "source": metadata.get("source", "unknown"),
+                    "page": metadata.get("page", -1),
                     "found_by": "semantic",
                     "distance": distance,
                 }
@@ -271,6 +272,7 @@ def retriever_node(state: ChatState) -> dict:
                 "id": doc_id,
                 "text": text,
                 "source": metadata.get("source", "unknown"),
+                "page": metadata.get("page", -1),
                 "found_by": "keyword",
             }))
 
@@ -474,9 +476,10 @@ def answer_generator_node(state: ChatState) -> dict:
         for number in re.findall(r"\d+", match.group(1)):
             index = int(number)
             if 1 <= index <= len(chunks):
-                source = chunks[index - 1]["source"]
-                if source not in used_sources:
-                    used_sources.append(source)
+                chunk = chunks[index - 1]
+                entry = {"source": chunk["source"], "page": chunk.get("page", -1)}
+                if entry not in used_sources:
+                    used_sources.append(entry)
 
     return {"llm_answer": answer, "used_sources": used_sources}
 
@@ -491,8 +494,10 @@ def citation_formatter_node(state: ChatState) -> dict:
 
     if state["used_sources"]:
         lines.append("Sources:")
-        for source in state["used_sources"]:
-            lines.append(f"- {source}")
+        for entry in state["used_sources"]:
+            page = entry.get("page", -1)
+            page_suffix = f" (p. {page})" if page and page >= 0 else ""
+            lines.append(f"- {entry['source']}{page_suffix}")
 
     if state["related_policies"]:
         lines.append("")

@@ -9,3 +9,9 @@ chroma_db/
 
 # Secrets (Ollama Cloud / LangSmith API keys) - see .env.example
 .env
+
+# Directory junction to "UN docs" so gui.py can serve PDFs for source
+# citation links (Streamlit's enableStaticServing requires a folder
+# literally named "static") - regenerate with:
+#   New-Item -ItemType Junction -Path static -Target "UN docs"
+static/
