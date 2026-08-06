@@ -3,8 +3,9 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # curl: needed by the Ollama install script and start.sh's readiness check.
+# zstd: needed by the Ollama install script to extract its own archive.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl zstd \
     && rm -rf /var/lib/apt/lists/*
 
 # Ollama daemon - proxies "-cloud" model requests to Ollama Cloud, see
