@@ -12,10 +12,16 @@ Usage:
 """
 
 import html
+import os
 
 import streamlit as st
 
 from retrieval import build_graph
+
+# Only cap questions on the deployed (Render) instance - RENDER=true is set
+# there (render.yaml), so local `streamlit run gui.py` is never limited.
+MAX_QUESTIONS_PER_SESSION = 10
+ENFORCE_QUESTION_LIMIT = os.getenv("RENDER") == "true"
 
 # UN website palette: UN blue for accents. Background/text stay whatever
 # Streamlit's active theme (light or dark) already uses, so chat bubbles
@@ -85,6 +91,11 @@ def format_citations_html(used_sources: list[dict], related_policies: list[str])
             for entry in used_sources
         )
         parts.append(f"<p><strong>Sources:</strong></p><ul>{items}</ul>")
+
+    # A document already listed under "Sources" shouldn't also show up here
+    # just because another chunk happened to name-drop it.
+    used_source_names = {entry["source"] for entry in used_sources}
+    related_policies = [s for s in related_policies if s not in used_source_names]
     if related_policies:
         items = "".join(
             f"<li>{doc_link_html(source, None)}</li>" for source in related_policies
@@ -97,6 +108,8 @@ def format_citations_html(used_sources: list[dict], related_policies: list[str])
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
+if "question_count" not in st.session_state:
+    st.session_state.question_count = 0
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
@@ -104,9 +117,22 @@ for message in st.session_state.messages:
         if message.get("citations_html"):
             st.markdown(message["citations_html"], unsafe_allow_html=True)
 
-query = st.chat_input("Ask a question about UN policies...")
+limit_reached = (
+    ENFORCE_QUESTION_LIMIT
+    and st.session_state.question_count >= MAX_QUESTIONS_PER_SESSION
+)
+if limit_reached:
+    st.info(
+        f"You've reached the {MAX_QUESTIONS_PER_SESSION}-question limit for "
+        "this session. Refresh the page to start a new session."
+    )
 
-if query:
+query = st.chat_input(
+    "Ask a question about UN policies...", disabled=limit_reached
+)
+
+if query and not limit_reached:
+    st.session_state.question_count += 1
     st.session_state.messages.append({"role": "user", "content": query})
     with st.chat_message("user"):
         st.markdown(query)

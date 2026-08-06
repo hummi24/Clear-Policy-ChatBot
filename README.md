@@ -107,18 +107,47 @@ No code changes are needed beyond loading `.env`: LangChain/LangGraph trace
 automatically once these are set. Leave `LANGSMITH_TRACING` unset to run
 with no tracing at all, at no cost.
 
+## Deploying to Render
+
+The app ships as a Docker image (`Dockerfile` + `start.sh`) because it needs
+a background Ollama daemon running next to Streamlit - platforms that only
+run the Streamlit process itself (e.g. Streamlit Community Cloud) can't host
+this app.
+
+1. Push this repo to GitHub (`chroma_db/` is intentionally committed - see
+   `.gitignore` - so Render never has to re-run ingestion).
+2. In Render: **New > Blueprint**, point it at this repo. It reads
+   `render.yaml` and creates the service automatically.
+3. In the service's **Environment** tab, set `OLLAMA_API_KEY` (from
+   https://ollama.com/settings/keys) - this is the one secret `render.yaml`
+   deliberately leaves blank (`sync: false`), since it can't be committed.
+4. Deploy. First boot pulls/starts Ollama and Streamlit together
+   (`start.sh`); the public URL is on the service's Render dashboard page.
+
+Notes:
+- The free plan spins the service down after ~15 min idle; the next visit
+  takes ~30-60s to wake back up, then runs normally until idle again.
+- `RENDER=true` (set in `render.yaml`) caps each browser session to 10
+  questions (`gui.py`) - this limit does not apply when running locally.
+- Re-run `ingestion.py` and commit the updated `chroma_db/` whenever
+  `UN docs/` changes; Render doesn't rebuild it automatically.
+
 ## Folder structure
 
 ```
 UN Policies ChatBot/
 ├── UN docs/                 # source PDFs (input)
-├── chroma_db/                # Chroma vector store (generated, gitignored)
+├── chroma_db/                # Chroma vector store (generated, committed - see Deploying to Render)
 ├── chunks.md                 # human-readable dump of every ingested chunk (generated)
 ├── ingestion_report.xlsx     # per-document stats from generate_report.py (generated)
 ├── ingestion.py               # PDF -> chunks -> Chroma
 ├── retrieval.py                # LangGraph question-answering pipeline
+├── gui.py                       # Streamlit chat interface
 ├── generate_report.py          # optional ingestion stats report
-├── requirements.txt
+├── requirements.txt             # full deps (local dev: ingestion + app)
+├── requirements-runtime.txt     # app-only deps used by the Docker image
+├── Dockerfile / start.sh        # Render deployment - see Deploying to Render
+├── render.yaml                  # Render service config
 └── README.md
 ```
 

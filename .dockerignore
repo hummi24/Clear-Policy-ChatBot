@@ -1,0 +1,12 @@
+.git
+__pycache__/
+*.pyc
+.env
+.claude/
+static
+chunks.md
+ingestion_report.xlsx
+ingestion.py
+generate_report.py
+requirements.txt
+README.md

@@ -499,10 +499,14 @@ def citation_formatter_node(state: ChatState) -> dict:
             page_suffix = f" (p. {page})" if page and page >= 0 else ""
             lines.append(f"- {entry['source']}{page_suffix}")
 
-    if state["related_policies"]:
+    # A document already listed under "Sources" shouldn't also show up here
+    # just because another chunk happened to name-drop it.
+    used_source_names = {entry["source"] for entry in state["used_sources"]}
+    related_policies = [s for s in state["related_policies"] if s not in used_source_names]
+    if related_policies:
         lines.append("")
         lines.append("Related policies referenced in these chunks:")
-        for policy in state["related_policies"]:
+        for policy in related_policies:
             lines.append(f"- {policy}")
 
     return {"final_answer": "\n".join(lines)}
