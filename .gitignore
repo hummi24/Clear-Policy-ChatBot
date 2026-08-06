@@ -1,11 +1,8 @@
 __pycache__/
 *.pyc
 
-# chroma_db/ is intentionally NOT gitignored: Render's Docker build has no
-# GPU/long build budget to re-run ingestion.py (Docling+embeddings) from
-# scratch, so the prebuilt vector store is committed and shipped as-is.
-# Re-run ingestion.py locally and commit the result whenever "UN docs/"
-# changes.
+# Regenerable via ingestion.py - no need to version binary vector store
+chroma_db/
 
 # Local Claude Code settings (machine/user-specific)
 .claude/settings.local.json
