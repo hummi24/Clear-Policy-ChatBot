@@ -129,7 +129,7 @@ def get_llm() -> ChatOllama:
     """
     global _llm
     if _llm is None:
-        _llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL)
+        _llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0.3)
     return _llm
 
 
