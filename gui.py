@@ -66,23 +66,41 @@ def get_app():
 # never mixed with it) since plain Markdown links can't set target="_blank".
 # Inputs here are always our own filenames/page numbers, never raw LLM
 # output, but they're html-escaped anyway as a defensive measure.
-def doc_link_html(source: str, page: int | None) -> str:
+def doc_link_html(source: str, page: int | None, label: str | None = None) -> str:
     url = f"app/static/{source}"
-    label = source
+    if label is None:
+        label = source
     if page is not None and page >= 0:
         url += f"#page={page}"
-        label += f" (p. {page})"
     url = html.escape(url, quote=True)
     label = html.escape(label)
     return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
 
 
+# Renders one numbered citation per source, e.g. "[1] filename.pdf Pg 1, 4, 8"
+# with the filename and each page number as its own link (each jumps straight
+# to that page) - instead of a separate list item per (source, page) pair.
+def source_citation_html(number: int, source: str, pages: list[int]) -> str:
+    name_link = doc_link_html(source, None)
+    if not pages:
+        return f"[{number}] {name_link}"
+    page_links = ", ".join(doc_link_html(source, page, label=str(page)) for page in pages)
+    return f"[{number}] {name_link} Pg {page_links}"
+
+
 def format_citations_html(used_sources: list[dict], related_policies: list[str]) -> str:
     parts = []
     if used_sources:
+        pages_by_source: dict[str, list[int]] = {}
+        for entry in used_sources:
+            page = entry.get("page", -1)
+            page_list = pages_by_source.setdefault(entry["source"], [])
+            if page is not None and page >= 0 and page not in page_list:
+                page_list.append(page)
+
         items = "".join(
-            f"<li>{doc_link_html(entry['source'], entry.get('page'))}</li>"
-            for entry in used_sources
+            f"<li>{source_citation_html(i, source, pages)}</li>"
+            for i, (source, pages) in enumerate(pages_by_source.items(), start=1)
         )
         parts.append(f"<p><strong>Sources:</strong></p><ul>{items}</ul>")
 

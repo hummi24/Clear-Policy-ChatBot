@@ -15,3 +15,13 @@ chroma_db/
 # literally named "static") - regenerate with:
 #   New-Item -ItemType Junction -Path static -Target "UN docs"
 static/
+
+analysis.ipynb
+
+test_questions.md
+
+baseline.py
+
+ingestion_report.xlsx
+
+baseline_results/

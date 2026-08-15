@@ -129,7 +129,7 @@ def get_llm() -> ChatOllama:
     """
     global _llm
     if _llm is None:
-        _llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0.3)
+        _llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL)
     return _llm
 
 
@@ -427,6 +427,11 @@ instead of guessing.
 Write the answer as plain paragraphs or a simple bullet list. Do not use
 Markdown tables. Keep the answer concise.
 
+Do not add inline citation markers, footnotes, or bracket references of any
+kind (e.g. [1], (source: ...), 【2†3.1】) inside the answer text - the source
+list is appended separately after your answer, so the answer itself should
+read as plain, uninterrupted prose/bullets with no reference marks.
+
 After the answer, on its own final line, list the excerpt numbers you actually
 relied on to write the answer, in this exact format:
 
@@ -438,6 +443,13 @@ USED_EXCERPTS: none
 """
 
 USED_EXCERPTS_PATTERN = re.compile(r"USED_EXCERPTS:\s*(.*)", re.IGNORECASE)
+
+# Belt-and-suspenders: some models (this project's gpt-oss:120b-cloud
+# included) add inline citation markers like "【2†3.1】" out of habit even
+# when told not to. Strip anything wrapped in these full-width brackets so
+# the answer stays plain prose - the real source list is appended separately
+# by citation_formatter_node.
+INLINE_CITATION_PATTERN = re.compile(r"\s*【[^】]*】")
 
 def answer_generator_node(state: ChatState) -> dict:
     chunks = state["retrieved_chunks"]
@@ -461,7 +473,7 @@ def answer_generator_node(state: ChatState) -> dict:
         {"role": "system", "content": ANSWER_SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
     ])
-    answer = response.content
+    answer = INLINE_CITATION_PATTERN.sub("", response.content)
 
     # Strip the "USED_EXCERPTS: 1, 3" line off the end and turn the excerpt
     # numbers into the source filenames they came from, de-duplicated and in
@@ -494,10 +506,20 @@ def citation_formatter_node(state: ChatState) -> dict:
 
     if state["used_sources"]:
         lines.append("Sources:")
+        # Group pages under each source so a source is only named once, with
+        # every page it was cited from listed together beside it, instead of
+        # repeating the source name on a separate line per page. Each source
+        # gets a [n] citation number for easy reference from the answer text.
+        pages_by_source: dict[str, list[int]] = {}
         for entry in state["used_sources"]:
             page = entry.get("page", -1)
-            page_suffix = f" (p. {page})" if page and page >= 0 else ""
-            lines.append(f"- {entry['source']}{page_suffix}")
+            page_list = pages_by_source.setdefault(entry["source"], [])
+            if page and page >= 0 and page not in page_list:
+                page_list.append(page)
+
+        for i, (source, pages) in enumerate(pages_by_source.items(), start=1):
+            pages_suffix = f" Pg {', '.join(str(p) for p in sorted(pages))}" if pages else ""
+            lines.append(f"[{i}] {source}{pages_suffix}")
 
     # A document already listed under "Sources" shouldn't also show up here
     # just because another chunk happened to name-drop it.
