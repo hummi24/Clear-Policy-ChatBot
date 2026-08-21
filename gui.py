@@ -12,9 +12,13 @@ Usage:
 """
 
 import html
+import os
+import sys
 
 import streamlit as st
 
+import db
+from categorize import categorize_question
 from retrieval import build_graph
 
 # UN website palette: UN blue for accents. Background/text stay whatever
@@ -47,9 +51,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-st.title("UN Policies ChatBot")
-
 
 @st.cache_resource
 def get_app():
@@ -118,44 +119,137 @@ def format_citations_html(used_sources: list[dict], related_policies: list[str])
     return "".join(parts)
 
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+# Logs the question/answer pair for the manager dashboard (db.py) and
+# assigns it a topic category (categorize.py) along the way. Runs after the
+# answer is already shown to the user, and failure here (e.g. Turso not
+# configured, or a transient network error) is swallowed rather than
+# breaking the chat - the dashboard is a secondary feature, not the user's
+# reason for being on this page.
+def log_qa_safely(query: str, answer: str) -> None:
+    try:
+        category, covered = categorize_question(query, answer, db.distinct_categories())
+        db.log_qa(query, answer, covered, category)
+    except Exception as e:
+        print(f"Failed to log Q&A to dashboard: {e}", file=sys.stderr)
 
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        if message.get("citations_html"):
-            st.markdown(message["citations_html"], unsafe_allow_html=True)
 
-query = st.chat_input("Ask a question about UN policies...")
+def render_chatbot() -> None:
+    st.title("UN Policies ChatBot")
 
-if query:
-    st.session_state.messages.append({"role": "user", "content": query})
-    with st.chat_message("user"):
-        st.markdown(query)
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
 
-    with st.chat_message("assistant"):
-        with st.spinner("Thinking..."):
-            result = get_app().invoke({
-                "query": query,
-                "search_queries": [],
-                "retrieved_chunks": [],
-                "best_distance": None,
-                "retrieval_attempts": 0,
-                "retrieval_good": False,
-                "related_policies": [],
-                "llm_answer": "",
-                "used_sources": [],
-                "final_answer": "",
-            })
-            answer = result["llm_answer"]
-            citations_html = format_citations_html(result["used_sources"], result["related_policies"])
-        st.markdown(answer)
-        if citations_html:
-            st.markdown(citations_html, unsafe_allow_html=True)
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+            if message.get("citations_html"):
+                st.markdown(message["citations_html"], unsafe_allow_html=True)
 
-    st.session_state.messages.append({
-        "role": "assistant",
-        "content": answer,
-        "citations_html": citations_html,
-    })
+    query = st.chat_input("Ask a question about UN policies...")
+
+    if query:
+        st.session_state.messages.append({"role": "user", "content": query})
+        with st.chat_message("user"):
+            st.markdown(query)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                result = get_app().invoke({
+                    "query": query,
+                    "search_queries": [],
+                    "retrieved_chunks": [],
+                    "best_distance": None,
+                    "retrieval_attempts": 0,
+                    "retrieval_good": False,
+                    "related_policies": [],
+                    "llm_answer": "",
+                    "used_sources": [],
+                    "final_answer": "",
+                })
+                answer = result["llm_answer"]
+                citations_html = format_citations_html(result["used_sources"], result["related_policies"])
+            st.markdown(answer)
+            if citations_html:
+                st.markdown(citations_html, unsafe_allow_html=True)
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": answer,
+            "citations_html": citations_html,
+        })
+
+        log_qa_safely(query, answer)
+
+
+def render_dashboard() -> None:
+    st.title("Manager Dashboard")
+
+    if not st.session_state.get("dashboard_authed"):
+        password = st.text_input("Manager password", type="password")
+        if st.button("Log in"):
+            manager_password = os.environ.get("MANAGER_PASSWORD")
+            if manager_password and password == manager_password:
+                st.session_state.dashboard_authed = True
+                st.rerun()
+            else:
+                st.error("Incorrect password.")
+        return
+
+    try:
+        total = db.total_questions()
+        top = db.top_categories(limit=5)
+        uncovered = db.uncovered_categories(limit=20)
+    except Exception as e:
+        st.error(f"Dashboard data unavailable: {e}")
+        return
+
+    st.metric("Total questions asked", total)
+
+    st.subheader("Top 5 categories")
+    if top:
+        st.bar_chart({category: count for category, count in top})
+    else:
+        st.write("No questions logged yet.")
+
+    st.subheader("Asked about, but not covered by any ingested document")
+    st.caption(
+        "Topics people asked about where no document had a good enough "
+        "answer - candidates for new policies to ingest."
+    )
+    if uncovered:
+        for category, count in uncovered:
+            st.write(f"- **{category}** ({count})")
+    else:
+        st.write("Nothing yet - every question so far was answerable from the ingested documents.")
+
+
+def render_landing() -> None:
+    st.title("UN Policies ChatBot")
+    st.write("Choose where you'd like to go:")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("💬 Chatbot", use_container_width=True):
+            st.session_state.view = "chatbot"
+            st.rerun()
+    with col2:
+        if st.button("📊 Manager Dashboard", use_container_width=True):
+            st.session_state.view = "dashboard"
+            st.rerun()
+
+
+if "view" not in st.session_state:
+    st.session_state.view = "landing"
+
+if st.session_state.view != "landing":
+    if st.button("← Back"):
+        st.session_state.view = "landing"
+        st.session_state.dashboard_authed = False
+        st.rerun()
+
+if st.session_state.view == "chatbot":
+    render_chatbot()
+elif st.session_state.view == "dashboard":
+    render_dashboard()
+else:
+    render_landing()

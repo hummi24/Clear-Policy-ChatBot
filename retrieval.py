@@ -24,6 +24,7 @@ Usage:
     python retrieval.py
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -68,17 +69,17 @@ MAX_RETRIEVAL_RETRIES = 2  # how many times to re-run query planner if retrieval
 # groups for this embedding model + these documents.
 SCOPE_DISTANCE_THRESHOLD = 1.2
 
-# LLM used to write the final answer, run via Ollama. This is now a Ollama
-# Cloud model ("-cloud" suffix) instead of a local one: inference happens on
-# Ollama's servers, not this machine's CPU/GPU, but the client code is
-# unchanged - the local Ollama daemon transparently proxies "-cloud" model
-# requests to the cloud. One-time setup: run `ollama signin` (or set
-# OLLAMA_API_KEY in .env for headless/non-interactive auth), then
-# `ollama pull gpt-oss:120b-cloud`. Swapping providers entirely (e.g. Azure,
-# Anthropic) later only means changing get_llm() below - everything else in
-# the graph stays the same.
+# LLM used to write the final answer: an Ollama Cloud model ("-cloud"
+# suffix), reached directly over HTTPS at ollama.com with OLLAMA_API_KEY as
+# a bearer token - not through a local `ollama serve` daemon. This is what
+# makes the app deployable to a host like Streamlit Community Cloud, which
+# only runs the Streamlit process itself and can't also run a local Ollama
+# daemon alongside it. Requires OLLAMA_API_KEY in .env (see .env.example) -
+# create one at https://ollama.com/settings/keys. Swapping providers
+# entirely (e.g. Azure, Anthropic) later only means changing get_llm()
+# below - everything else in the graph stays the same.
 OLLAMA_MODEL = "gpt-oss:120b-cloud"
-OLLAMA_BASE_URL = "http://localhost:11434"
+OLLAMA_CLOUD_URL = "https://ollama.com"
 
 
 # --- 1. State ----------------------------------------------------------------
@@ -121,7 +122,7 @@ def get_embedder() -> HuggingFaceEmbeddings:
 
 
 def get_llm() -> ChatOllama:
-    """Connect to the local Ollama server running OLLAMA_MODEL.
+    """Connect directly to Ollama Cloud over HTTPS, running OLLAMA_MODEL.
 
     This is the one place that knows which LLM backend we're using. To move
     to a hosted provider (e.g. Azure OpenAI) later, only this function needs
@@ -129,7 +130,11 @@ def get_llm() -> ChatOllama:
     """
     global _llm
     if _llm is None:
-        _llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL)
+        _llm = ChatOllama(
+            model=OLLAMA_MODEL,
+            base_url=OLLAMA_CLOUD_URL,
+            client_kwargs={"headers": {"Authorization": f"Bearer {os.environ['OLLAMA_API_KEY']}"}},
+        )
     return _llm
 
 
@@ -306,12 +311,13 @@ def route_after_retrieval(state: ChatState) -> str:
 # irrelevant chunks - no LLM call happens on this path.
 
 def out_of_scope_response_node(state: ChatState) -> dict:
-    return {
-        "final_answer": (
-            "This question does not appear to be covered by the ingested "
-            "UN policy documents, so no answer was generated."
-        )
-    }
+    message = (
+        "This question does not appear to be covered by the ingested "
+        "UN policy documents, so no answer was generated."
+    )
+    # Sets llm_answer too (not just final_answer) so gui.py - which displays
+    # llm_answer - shows this message instead of a blank bubble.
+    return {"llm_answer": message, "final_answer": message}
 
 
 # --- 3d. Node: Retrieval Grader -------------------------------------------------

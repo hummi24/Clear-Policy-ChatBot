@@ -1,8 +1,10 @@
 __pycache__/
 *.pyc
 
-# Regenerable via ingestion.py - no need to version binary vector store
-chroma_db/
+# Committed (not ignored): Streamlit Community Cloud only clones the repo,
+# it doesn't run ingestion.py, so the deployed app needs chroma_db/ to
+# already be here. Regenerate + recommit with ingestion.py after UN docs/
+# changes.
 
 # Local Claude Code settings (machine/user-specific)
 .claude/settings.local.json
@@ -10,11 +12,14 @@ chroma_db/
 # Secrets (Ollama Cloud / LangSmith API keys) - see .env.example
 .env
 
-# Directory junction to "UN docs" so gui.py can serve PDFs for source
-# citation links (Streamlit's enableStaticServing requires a folder
-# literally named "static") - regenerate with:
+# static/ is committed (not ignored): Streamlit's enableStaticServing
+# requires a folder literally named "static" to serve source-citation PDF
+# links, and a deployed host only has whatever's in the git repo - no local
+# junction. Locally this path is a directory junction to "UN docs" (so the
+# two never drift out of sync) - git commits what's visible through it,
+# i.e. the actual PDF files, same as a real directory. Regenerate the
+# junction after a fresh clone with:
 #   New-Item -ItemType Junction -Path static -Target "UN docs"
-static/
 
 analysis.ipynb
 

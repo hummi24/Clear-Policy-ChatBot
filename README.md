@@ -54,20 +54,36 @@ question at a time against that same Chroma collection:
 
 No memory is kept between questions; each one is answered independently.
 
+## Manager dashboard
+
+`gui.py` opens on a landing screen with two options: **Chatbot** (the flow
+above) or **Manager Dashboard** (password-gated via `MANAGER_PASSWORD`).
+
+Every question asked through the chatbot is logged (`db.py`) along with
+whether it was actually answered from the ingested documents or fell
+through as out-of-scope, and a short topic category assigned by the LLM
+(`categorize.py`) from the question text alone - so even an unanswered
+question still gets a sensible category. The dashboard shows:
+
+- The 5 most-asked categories overall.
+- Categories that were asked about but never answered from the ingested
+  documents - i.e. topics worth ingesting new policy documents for.
+
+This data is stored in **Turso** (hosted libSQL), not local SQLite.
+Streamlit Community Cloud's filesystem is ephemeral - a local `.db` file
+would lose everything written to it on the next redeploy or sleep/wake
+cycle, which defeats the point of a dashboard meant to accumulate data over
+time. See `db.py` for details, and the Setup section below for how to
+create a database.
+
 ## Setup
 
-1. Install [Ollama](https://ollama.com), then sign in once to enable Ollama
-   Cloud (needs a free account at ollama.com):
-   ```bash
-   ollama signin
-   ollama pull gpt-oss:120b-cloud
-   ollama serve
-   ```
-   `ollama serve` still needs to be running locally - it's the local daemon
-   that proxies `-cloud` model requests to Ollama's servers, not an inference
-   process itself. For headless/non-interactive setups where `ollama signin`
-   isn't possible, create an API key at ollama.com/settings/keys and set
-   `OLLAMA_API_KEY` in `.env` instead (see step 3).
+1. Create a free account at [ollama.com](https://ollama.com), then create an
+   API key at [ollama.com/settings/keys](https://ollama.com/settings/keys)
+   and set `OLLAMA_API_KEY` in `.env` (see step 3). `retrieval.py` connects
+   directly to Ollama Cloud over HTTPS using that key - no local `ollama`
+   install or `ollama serve` daemon needed, which is what makes this
+   deployable to a host like Streamlit Community Cloud.
 2. Create a virtual environment and install dependencies:
    ```bash
    python -m venv .venv
@@ -78,6 +94,16 @@ No memory is kept between questions; each one is answered independently.
    (`OLLAMA_API_KEY` for headless auth, `LANGSMITH_API_KEY` for tracing -
    see [Tracing](#tracing-optional)). `.env` is gitignored.
 4. Put your source PDFs in `UN docs/`.
+5. For the manager dashboard: create a free Turso database and set
+   `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` in `.env`:
+   ```bash
+   turso db create un-policies-chatbot
+   turso db show un-policies-chatbot --url
+   turso db tokens create un-policies-chatbot
+   ```
+   Also set `MANAGER_PASSWORD` in `.env` to whatever password should gate
+   the dashboard. Skip this step if you only want the chatbot - `gui.py`
+   still runs without it, just with dashboard logging disabled.
 
 ## Usage
 
@@ -107,17 +133,44 @@ No code changes are needed beyond loading `.env`: LangChain/LangGraph trace
 automatically once these are set. Leave `LANGSMITH_TRACING` unset to run
 with no tracing at all, at no cost.
 
+## Deployment (Streamlit Community Cloud)
+
+The app needs no local daemon or generated-at-runtime data - everything it
+depends on is either in the git repo or reached over HTTPS with an API
+key, which is what makes Streamlit Community Cloud's free tier viable:
+
+1. Push this repo to GitHub (already required by Streamlit Community
+   Cloud) with `chroma_db/` and `static/` included - see the note in
+   `.gitignore` for why those are committed rather than ignored here.
+2. At [share.streamlit.io](https://share.streamlit.io), create a new app
+   pointing at this repo, branch `main`, main file `gui.py`.
+3. In the app's **Settings → Secrets**, paste the same key/value pairs as
+   your local `.env` (`OLLAMA_API_KEY`, `TURSO_DATABASE_URL`,
+   `TURSO_AUTH_TOKEN`, `MANAGER_PASSWORD` - `LANGSMITH_*` only if you want
+   tracing there too). Streamlit injects these as environment variables,
+   which is all `load_dotenv()` + `os.environ` need.
+4. Deploy. First load may be slow while dependencies install (see the
+   `sentence-transformers`/`torch`/`docling` note in `requirements.txt`);
+   subsequent loads are fast.
+
+If `UN docs/` changes, re-run `ingestion.py` locally, then commit the
+updated `chroma_db/` (and `static/` if PDFs were added/removed/renamed)
+and push - the deployed app picks it up on next redeploy.
+
 ## Folder structure
 
 ```
 UN Policies ChatBot/
 ├── UN docs/                 # source PDFs (input)
-├── chroma_db/                # Chroma vector store (generated, gitignored)
+├── static/                   # directory junction to "UN docs" (Windows) - committed through it, see .gitignore
+├── chroma_db/                # Chroma vector store (generated by ingestion.py, committed)
 ├── chunks.md                 # human-readable dump of every ingested chunk (generated)
 ├── ingestion_report.xlsx     # per-document stats from generate_report.py (generated)
 ├── ingestion.py               # PDF -> chunks -> Chroma
 ├── retrieval.py                # LangGraph question-answering pipeline
-├── gui.py                       # Streamlit chat interface
+├── gui.py                       # Streamlit interface: landing screen, chatbot, manager dashboard
+├── db.py                        # Turso persistence for logged Q&A (manager dashboard)
+├── categorize.py                # LLM topic categorization for logged Q&A
 ├── generate_report.py          # optional ingestion stats report
 ├── requirements.txt
 └── README.md
