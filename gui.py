@@ -133,11 +133,16 @@ def log_qa_safely(query: str, answer: str) -> None:
         print(f"Failed to log Q&A to dashboard: {e}", file=sys.stderr)
 
 
+MAX_QUESTIONS_PER_SESSION = 5
+
+
 def render_chatbot() -> None:
     st.title("UN Policies ChatBot")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
+    if "question_count" not in st.session_state:
+        st.session_state.question_count = 0
 
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
@@ -145,9 +150,17 @@ def render_chatbot() -> None:
             if message.get("citations_html"):
                 st.markdown(message["citations_html"], unsafe_allow_html=True)
 
+    if st.session_state.question_count >= MAX_QUESTIONS_PER_SESSION:
+        st.info(
+            f"You've reached the {MAX_QUESTIONS_PER_SESSION}-question limit for "
+            "this session. Refresh the page to start a new one."
+        )
+        return
+
     query = st.chat_input("Ask a question about UN policies...")
 
     if query:
+        st.session_state.question_count += 1
         st.session_state.messages.append({"role": "user", "content": query})
         with st.chat_message("user"):
             st.markdown(query)
