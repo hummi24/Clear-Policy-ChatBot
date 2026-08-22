@@ -54,6 +54,17 @@ KEYWORD_TOP_K = 5    # how many keyword search results to fetch
 MAX_PLANNED_QUERIES = 3  # how many targeted searches the query planner generates
 MAX_RETRIEVAL_RETRIES = 2  # how many times to re-run query planner if retrieval grades "not good enough"
 
+# A session is capped at this many questions (see gui.py, which imports this
+# constant rather than defining its own copy).
+MAX_QUESTIONS_PER_SESSION = 5
+
+# How many prior chat messages (user + assistant, combined) to feed back into
+# the LLM as conversation context. Set to cover a full session (2 messages
+# per question: one user, one assistant) so a capped session's history is
+# never trimmed - the cap still guards the interactive loop in __main__
+# below, which has no question limit of its own.
+MAX_HISTORY_MESSAGES = 2 * MAX_QUESTIONS_PER_SESSION
+
 # Chroma's collection.query() always returns your top-K *nearest* chunks,
 # even if none of them are actually relevant - there's no "no match" result.
 # The "distance" number it also returns (lower = more similar) is how we
@@ -94,6 +105,7 @@ OLLAMA_CLOUD_URL = "https://ollama.com"
 
 class ChatState(TypedDict):
     query: str                    # the user's question
+    chat_history: list[dict]      # prior turns in this session: [{"role": "user"/"assistant", "content": ...}, ...], most recent last
     search_queries: list[str]     # targeted searches written by the query planner node
     retrieved_chunks: list[dict]  # chunks found by the retriever node
     best_distance: float | None   # closest semantic match distance (lower = more similar); None if no semantic hits at all
@@ -173,6 +185,12 @@ search queries that together would help find the most relevant chunks to
 answer it. Each query should focus on a different angle, sub-topic, or
 phrasing of the question - not just repeat it.
 
+Earlier turns of the conversation may appear before the question. Use them
+only to resolve what the question is actually referring to (e.g. pronouns
+like "it", or a follow-up like "what about enforcement?") - each search
+query you write should still be a self-contained phrase that would make
+sense on its own, not one that depends on that prior context.
+
 Output ONLY the queries, one per line, with no numbering, bullets, quotes,
 or extra commentary.
 """
@@ -180,10 +198,11 @@ or extra commentary.
 def query_planner_node(state: ChatState) -> dict:
     query = state["query"]
 
-    response = get_llm().invoke([
-        {"role": "system", "content": QUERY_PLANNER_SYSTEM_PROMPT},
-        {"role": "user", "content": f"User question: {query}"},
-    ])
+    messages = [{"role": "system", "content": QUERY_PLANNER_SYSTEM_PROMPT}]
+    messages.extend(state.get("chat_history", []))
+    messages.append({"role": "user", "content": f"User question: {query}"})
+
+    response = get_llm().invoke(messages)
 
     # One planned query per non-empty line, stripped of stray bullets/numbering
     # the model might add despite being asked not to.
@@ -426,9 +445,16 @@ def policy_dependency_mapper_node(state: ChatState) -> dict:
 ANSWER_SYSTEM_PROMPT = """
 You are a helpful assistant answering questions about UN policies.
 
-Answer the user's question directly, using ONLY the provided policy excerpts.
-If the excerpts do not contain enough information to answer, say so plainly
-instead of guessing.
+Answer the user's question directly, using ONLY the provided policy excerpts
+as your source of facts. If the excerpts do not contain enough information
+to answer, say so plainly instead of guessing.
+
+Earlier turns of the conversation may appear before the current question.
+Use them only to understand what this question refers to (e.g. pronouns, or
+a follow-up like "what about enforcement?") and to keep your tone natural
+and non-repetitive given what's already been said - never as a source of
+facts. Every factual claim must still come from the excerpts provided below
+for this question.
 
 Write the answer as plain paragraphs or a simple bullet list. Do not use
 Markdown tables. Keep the answer concise.
@@ -475,10 +501,11 @@ def answer_generator_node(state: ChatState) -> dict:
         f"Policy excerpts:\n{excerpts}"
     )
 
-    response = get_llm().invoke([
-        {"role": "system", "content": ANSWER_SYSTEM_PROMPT},
-        {"role": "user", "content": user_prompt},
-    ])
+    messages = [{"role": "system", "content": ANSWER_SYSTEM_PROMPT}]
+    messages.extend(state.get("chat_history", []))
+    messages.append({"role": "user", "content": user_prompt})
+
+    response = get_llm().invoke(messages)
     answer = INLINE_CITATION_PATTERN.sub("", response.content)
 
     # Strip the "USED_EXCERPTS: 1, 3" line off the end and turn the excerpt
@@ -551,6 +578,15 @@ def citation_formatter_node(state: ChatState) -> dict:
 #   - START / END                built-in markers for "graph entry" and "graph exit"
 #   - compile()                  turns the graph definition into something runnable
 
+def trim_history(chat_history: list[dict]) -> list[dict]:
+    """Keep only the most recent MAX_HISTORY_MESSAGES messages.
+
+    Shared by gui.py and the interactive loop below so both cap the amount
+    of prior conversation fed back into the LLM the same way.
+    """
+    return chat_history[-MAX_HISTORY_MESSAGES:]
+
+
 def build_graph():
     graph = StateGraph(ChatState)
 
@@ -590,13 +626,16 @@ def build_graph():
 
 # --- 8. Interactive loop ----------------------------------------------------
 # Keeps the process (and its cached model/collection/chunks) alive so you can
-# ask multiple questions in a row without restarting the script. Each
-# question is still answered independently - there's no memory between them.
+# ask multiple questions in a row without restarting the script. chat_history
+# carries prior turns forward so follow-up questions ("what about its
+# enforcement?") are understood in context, instead of each question being
+# answered as if it were the first one asked.
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
 
     app = build_graph()
+    chat_history: list[dict] = []
 
     print("UN Policies ChatBot - type 'exit' or 'quit' to stop.\n")
     while True:
@@ -608,6 +647,7 @@ if __name__ == "__main__":
 
         result = app.invoke({
             "query": query,
+            "chat_history": trim_history(chat_history),
             "search_queries": [],
             "retrieved_chunks": [],
             "best_distance": None,
@@ -620,3 +660,6 @@ if __name__ == "__main__":
         })
 
         print("\n" + result["final_answer"] + "\n")
+
+        chat_history.append({"role": "user", "content": query})
+        chat_history.append({"role": "assistant", "content": result["llm_answer"]})

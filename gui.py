@@ -19,7 +19,7 @@ import streamlit as st
 
 import db
 from categorize import categorize_question
-from retrieval import build_graph
+from retrieval import MAX_QUESTIONS_PER_SESSION, build_graph, trim_history
 
 # UN website palette: UN blue for accents. Background/text stay whatever
 # Streamlit's active theme (light or dark) already uses, so chat bubbles
@@ -133,9 +133,6 @@ def log_qa_safely(query: str, answer: str) -> None:
         print(f"Failed to log Q&A to dashboard: {e}", file=sys.stderr)
 
 
-MAX_QUESTIONS_PER_SESSION = 5
-
-
 def render_chatbot() -> None:
     st.title("UN Policies ChatBot")
 
@@ -160,6 +157,14 @@ def render_chatbot() -> None:
     query = st.chat_input("Ask a question about UN policies...")
 
     if query:
+        # Snapshot prior turns (role/content only, no citations_html) before
+        # appending this question, so the LLM sees earlier conversation as
+        # context and can follow up naturally instead of starting fresh.
+        chat_history = trim_history([
+            {"role": message["role"], "content": message["content"]}
+            for message in st.session_state.messages
+        ])
+
         st.session_state.question_count += 1
         st.session_state.messages.append({"role": "user", "content": query})
         with st.chat_message("user"):
@@ -169,6 +174,7 @@ def render_chatbot() -> None:
             with st.spinner("Thinking..."):
                 result = get_app().invoke({
                     "query": query,
+                    "chat_history": chat_history,
                     "search_queries": [],
                     "retrieved_chunks": [],
                     "best_distance": None,
