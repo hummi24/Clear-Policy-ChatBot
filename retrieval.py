@@ -73,12 +73,15 @@ MAX_HISTORY_MESSAGES = 2 * MAX_QUESTIONS_PER_SESSION
 # uses Chroma's default distance function (squared L2, not cosine) - the
 # numbers below are NOT 0-1 similarity scores.
 #
-# IMPORTANT: this default value is a rough starting guess, not a calibrated
-# number. Before trusting it, run a handful of known-relevant and
-# known-irrelevant questions through the pipeline, print the resulting
-# best_distance, and pick a threshold that actually separates the two
-# groups for this embedding model + these documents.
-SCOPE_DISTANCE_THRESHOLD = 1.2
+# Calibrated against baseline.py's 50-question test set
+# (baseline_results/baseline_20260813_193223.csv, 25 in-scope / 25
+# out-of-scope): best_distance came out 0.430-0.816 for every expected
+# in-scope question and 1.039-1.663 for every expected out-of-scope one -
+# a clean, non-overlapping gap. 0.95 sits in that gap, close to its
+# midpoint (~0.93) with a bit of margin toward the in-scope side. Re-run
+# baseline.py + analysis.ipynb if the embedding model or document set
+# changes, since this number is only valid for those.
+SCOPE_DISTANCE_THRESHOLD = 0.95
 
 # LLM used to write the final answer: an Ollama Cloud model ("-cloud"
 # suffix), reached directly over HTTPS at ollama.com with OLLAMA_API_KEY as

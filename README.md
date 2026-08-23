@@ -184,13 +184,18 @@ UN Policies ChatBot/
 - No access-control/role filtering - anyone using the chatbot can retrieve
   from any ingested document.
 - The relevance/abstention check compares the closest semantic distance
-  against `SCOPE_DISTANCE_THRESHOLD` (`retrieval.py`), which is currently a
-  rough starting guess, not a calibrated number - it should be tuned against
-  known-relevant and known-irrelevant questions for this embedding model and
-  document set before being trusted.
+  against `SCOPE_DISTANCE_THRESHOLD` (`retrieval.py`), calibrated to `0.95`
+  from `baseline.py`'s 50-question test set (25 in-scope / 25 out-of-scope,
+  `baseline_results/baseline_20260813_193223.csv`) - `best_distance` came
+  out 0.430-0.816 for every in-scope question and 1.039-1.663 for every
+  out-of-scope one, a clean gap with no overlap. Only valid for this
+  embedding model and document set - re-run `baseline.py` + `analysis.ipynb`
+  if either changes.
 - If the Retrieval Grader still isn't satisfied after `MAX_RETRIEVAL_RETRIES`
   attempts, the graph proceeds anyway rather than abstaining outright - a
   weak/irrelevant answer is possible in that case if the Answer Generator
   doesn't reliably follow its "say so plainly if insufficient" instruction.
-- No evaluation/test suite yet to measure answer quality against a known
-  set of questions.
+- `baseline.py` + `analysis.ipynb` cover scope-classification accuracy,
+  parser failure rate, and token/latency cost against a fixed 50-question
+  set - but there's no automated check of *answer* quality/correctness
+  against expected content.
