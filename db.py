@@ -183,6 +183,19 @@ def uncovered_categories(limit: int = 20) -> list[tuple[str, int]]:
     return [(row[0], row[1]) for row in rows]
 
 
+def uncovered_questions(category: str, limit: int = 100) -> list[str]:
+    """Questions logged under the given category that were NOT answered from
+    the ingested documents - the manager dashboard's drill-down for a
+    category picked from uncovered_categories()."""
+    _ensure_table()
+    rows = _execute(
+        "SELECT question FROM qa_log WHERE category = ? AND answered = 0 "
+        "ORDER BY created_at DESC LIMIT ?",
+        [category, limit],
+    )
+    return [row[0] for row in rows]
+
+
 def total_questions() -> int:
     _ensure_table()
     rows = _execute("SELECT COUNT(*) FROM qa_log")

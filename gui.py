@@ -238,6 +238,18 @@ def render_dashboard() -> None:
     if uncovered:
         for category, count in uncovered:
             st.write(f"- **{category}** ({count})")
+
+        selected_category = st.selectbox(
+            "See the actual questions asked in a category",
+            options=[category for category, _ in uncovered],
+        )
+        try:
+            questions = db.uncovered_questions(selected_category)
+        except Exception as e:
+            st.error(f"Could not load questions for this category: {e}")
+        else:
+            for question in questions:
+                st.write(f"- {question}")
     else:
         st.write("Nothing yet - every question so far was answerable from the ingested documents.")
 
