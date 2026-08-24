@@ -30,3 +30,11 @@ baseline.py
 ingestion_report.xlsx
 
 baseline_results/
+
+documentation.txt
+
+images/
+        
+ingestion_graph.png
+
+retrieval_graph.png
