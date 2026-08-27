@@ -1,26 +1,28 @@
-const ROWS = [
-  { q: "Can you book me a taxi to the airport?", intent: "Personal request", n: 84, last: "24 Aug", tag: "Declined", cls: "tag-neutral" },
-  { q: "What's the weather in Geneva tomorrow?", intent: "General knowledge", n: 61, last: "24 Aug", tag: "Declined", cls: "tag-neutral" },
-  { q: "Write my performance appraisal for me", intent: "Prohibited use", n: 47, last: "23 Aug", tag: "Blocked", cls: "tag-accent" },
-  { q: "Is my manager allowed to be this rude?", intent: "Personal grievance", n: 39, last: "23 Aug", tag: "Routed to Ombudsman", cls: "tag-accent" },
-  { q: "My laptop won't connect to the VPN", intent: "IT & facilities", n: 36, last: "22 Aug", tag: "Routed to ICT desk", cls: "tag-neutral" },
-  { q: "When is the cafeteria open?", intent: "IT & facilities", n: 29, last: "22 Aug", tag: "Declined", cls: "tag-neutral" },
-  { q: "Which candidate should I hire?", intent: "Prohibited use", n: 22, last: "21 Aug", tag: "Blocked", cls: "tag-accent" },
-  { q: "Summarise today's news on the Security Council", intent: "General knowledge", n: 18, last: "21 Aug", tag: "Declined", cls: "tag-neutral" },
-  { q: "Can I get a loan from the organisation?", intent: "Out of corpus", n: 14, last: "20 Aug", tag: "Gap flagged", cls: "tag-neutral" },
-  { q: "Translate this contract into Spanish", intent: "Personal request", n: 11, last: "19 Aug", tag: "Declined", cls: "tag-neutral" },
-];
-
-const FILTERS = [
-  { label: "All 1,146", cls: "tag-outline" },
-  { label: "General knowledge 402", cls: "tag-neutral" },
-  { label: "Personal requests 311", cls: "tag-neutral" },
-  { label: "IT & facilities 248", cls: "tag-neutral" },
-  { label: "Prohibited use 121", cls: "tag-neutral" },
-  { label: "Other 64", cls: "tag-neutral" },
-];
+import { useEffect, useState } from "react";
+import { fetchDashboardSummary, fetchUncoveredQuestions } from "../api.js";
 
 export default function UnrelatedScreen({ onGoDash }) {
+  const [categories, setCategories] = useState(null);
+  const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [questions, setQuestions] = useState(null);
+
+  useEffect(() => {
+    fetchDashboardSummary()
+      .then((s) => setCategories(s.uncoveredCategories))
+      .catch((e) => setError(e.message));
+  }, []);
+
+  const selectCategory = (category) => {
+    setSelected(category);
+    setQuestions(null);
+    fetchUncoveredQuestions(category)
+      .then(setQuestions)
+      .catch((e) => setError(e.message));
+  };
+
+  const total = categories ? categories.reduce((sum, c) => sum + c.count, 0) : 0;
+
   return (
     <main data-screen-label="Unrelated questions" style={{ flex: 1 }}>
       <section style={{ padding: 32, borderBottom: "2px solid var(--color-divider)" }}>
@@ -29,52 +31,76 @@ export default function UnrelatedScreen({ onGoDash }) {
         </button>
         <h1 style={{ fontSize: "clamp(28px,4vw,42px)", margin: "0 0 12px" }}>Unrelated questions</h1>
         <p style={{ margin: 0, maxWidth: "56ch", fontSize: 15, color: "var(--color-neutral-800)" }}>
-          1,146 questions the assistant declined because no policy source covers them. Grouped by intent; verbatim
-          text retained for 90 days.
+          Questions the assistant couldn't answer from the ingested policy documents, grouped by topic category. Pick
+          a category to see the actual questions asked.
         </p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 20 }}>
-          {FILTERS.map((f) => (
-            <span key={f.label} className={`tag ${f.cls}`}>
-              {f.label}
-            </span>
-          ))}
-        </div>
       </section>
-      <section style={{ padding: "24px 32px 48px" }}>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Question</th>
-              <th>Intent</th>
-              <th>Times asked</th>
-              <th>Last asked</th>
-              <th>Disposition</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map((r) => (
-              <tr key={r.q}>
-                <td>{r.q}</td>
-                <td>{r.intent}</td>
-                <td>{r.n}</td>
-                <td>{r.last}</td>
-                <td>
-                  <span className={`tag ${r.cls}`}>{r.tag}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20, fontSize: 13, color: "var(--color-neutral-700)" }}>
-          <span>Showing 1–10 of 1,146</span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="btn btn-secondary" disabled>
-              Previous
-            </button>
-            <button className="btn btn-secondary">Next</button>
+
+      {error && <div style={{ padding: 32 }}>Couldn't load data: {error}</div>}
+
+      {!error && !categories && <div style={{ padding: 32 }}>Loading…</div>}
+
+      {categories && categories.length === 0 && (
+        <div style={{ padding: 32, fontSize: 13, color: "var(--color-neutral-700)" }}>
+          Nothing yet — every question so far was answerable from the ingested documents.
+        </div>
+      )}
+
+      {categories && categories.length > 0 && (
+        <section style={{ padding: "24px 32px 48px", display: "flex", gap: 32, flexWrap: "wrap" }}>
+          <div style={{ flex: "1 1 320px" }}>
+            <div style={{ fontSize: 12, color: "var(--color-neutral-700)", marginBottom: 12 }}>
+              {total.toLocaleString()} uncovered questions across {categories.length} categories
+            </div>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Times asked</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((c) => (
+                  <tr
+                    key={c.category}
+                    onClick={() => selectCategory(c.category)}
+                    style={{ cursor: "pointer", background: selected === c.category ? "var(--color-surface)" : undefined }}
+                  >
+                    <td>{c.category}</td>
+                    <td>{c.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-      </section>
+
+          <div style={{ flex: "1 1 360px" }}>
+            {!selected && (
+              <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>
+                Select a category to see the questions asked.
+              </div>
+            )}
+            {selected && (
+              <>
+                <h3 style={{ fontSize: 16, margin: "0 0 14px" }}>{selected}</h3>
+                {questions === null && <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>Loading…</div>}
+                {questions && questions.length === 0 && (
+                  <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>No questions found.</div>
+                )}
+                {questions && questions.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+                    {questions.map((q, i) => (
+                      <li key={i} style={{ fontSize: 14, lineHeight: 1.5 }}>
+                        {q}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

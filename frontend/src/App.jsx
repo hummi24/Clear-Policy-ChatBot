@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Nav from "./components/Nav.jsx";
 import Footer from "./components/Footer.jsx";
 import HomeScreen from "./components/HomeScreen.jsx";
@@ -6,9 +6,8 @@ import GateScreen from "./components/GateScreen.jsx";
 import ChatScreen from "./components/ChatScreen.jsx";
 import DashboardScreen from "./components/DashboardScreen.jsx";
 import UnrelatedScreen from "./components/UnrelatedScreen.jsx";
-import SettingsScreen from "./components/SettingsScreen.jsx";
 import { CANNED } from "./answers.js";
-import { askQuestion } from "./api.js";
+import { askQuestion, dashboardLogin, fetchConfig } from "./api.js";
 
 // Screen/state machine ported from the design mockup's data-dc-script
 // Component class (project "Chatbot UI mockups", "UN Policy Assistant.dc.html").
@@ -16,14 +15,24 @@ export default function App() {
   const [screen, setScreen] = useState("home");
   const [pw, setPw] = useState("");
   const [pwErr, setPwErr] = useState(false);
+  const [pwChecking, setPwChecking] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState([]);
   const [turn, setTurn] = useState(0);
+  // MAX_QUESTIONS_PER_SESSION in retrieval.py - fetched so this can't drift
+  // from the backend's actual cap. Falls back to that same default if the
+  // backend isn't reachable yet.
+  const [maxQuestions, setMaxQuestions] = useState(5);
+
+  useEffect(() => {
+    fetchConfig()
+      .then((c) => setMaxQuestions(c.maxQuestionsPerSession))
+      .catch(() => {});
+  }, []);
 
   const goHome = () => setScreen("home");
   const goChat = () => setScreen("chat");
-  const goSettings = () => setScreen("settings");
   const goUnrelated = () => setScreen("unrelated");
 
   const goDash = () => {
@@ -36,24 +45,39 @@ export default function App() {
     }
   };
 
-  const submitPw = (e) => {
+  const submitPw = async (e) => {
     e.preventDefault();
-    if (pw.trim().length >= 4) {
-      setUnlocked(true);
-      setPwErr(false);
-      setScreen("dash");
-    } else {
+    setPwChecking(true);
+    try {
+      const ok = await dashboardLogin(pw);
+      if (ok) {
+        setUnlocked(true);
+        setPwErr(false);
+        setScreen("dash");
+      } else {
+        setPwErr(true);
+      }
+    } catch {
       setPwErr(true);
+    } finally {
+      setPwChecking(false);
     }
   };
 
+  const atLimit = turn >= maxQuestions;
+
   const ask = async (q, given) => {
+    if (atLimit) return;
     const fallback = given || CANNED[turn % CANNED.length];
+    const history = messages.map((m) => ({ role: m.isUser ? "user" : "assistant", content: m.text }));
     setTurn((t) => t + 1);
     setDraft("");
     setMessages((m) => [...m, { isUser: true, isBot: false, text: q }]);
-    const reply = await askQuestion(q, fallback);
-    setMessages((m) => [...m, { isUser: false, isBot: true, text: reply.text, cite: reply.cite }]);
+    const reply = await askQuestion(q, history, fallback);
+    setMessages((m) => [
+      ...m,
+      { isUser: false, isBot: true, text: reply.text, cite: reply.cite, sources: reply.sources, relatedPolicies: reply.relatedPolicies },
+    ]);
   };
 
   const send = (e) => {
@@ -65,12 +89,13 @@ export default function App() {
   const newThread = () => {
     setMessages([]);
     setDraft("");
+    setTurn(0);
     setScreen("chat");
   };
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--color-bg)", color: "var(--color-text)", fontFamily: "var(--font-body)" }}>
-      <Nav onGoHome={goHome} onGoChat={goChat} onGoDash={goDash} onGoSettings={goSettings} />
+      <Nav onGoHome={goHome} onGoChat={goChat} onGoDash={goDash} />
 
       {screen === "home" && <HomeScreen onGoChat={goChat} onGoDash={goDash} />}
 
@@ -78,6 +103,7 @@ export default function App() {
         <GateScreen
           pw={pw}
           pwErr={pwErr}
+          pwChecking={pwChecking}
           onPwChange={(e) => {
             setPw(e.target.value);
             setPwErr(false);
@@ -95,14 +121,14 @@ export default function App() {
           onSend={send}
           onSuggestionClick={(s) => ask(s.q, s.answer)}
           onNewThread={newThread}
+          atLimit={atLimit}
+          maxQuestions={maxQuestions}
         />
       )}
 
       {screen === "dash" && <DashboardScreen onGoUnrelated={goUnrelated} />}
 
       {screen === "unrelated" && <UnrelatedScreen onGoDash={() => setScreen("dash")} />}
-
-      {screen === "settings" && <SettingsScreen onGoHome={goHome} />}
 
       <Footer />
     </div>

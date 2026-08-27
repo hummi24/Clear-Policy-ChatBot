@@ -1,4 +1,15 @@
+import { useEffect, useState } from "react";
+import { fetchCorpusInfo } from "../api.js";
+
+const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 export default function Footer() {
+  const [corpus, setCorpus] = useState(null);
+
+  useEffect(() => {
+    fetchCorpusInfo().then(setCorpus).catch(() => {});
+  }, []);
+
   return (
     <footer
       style={{
@@ -12,8 +23,12 @@ export default function Footer() {
         color: "var(--color-neutral-700)",
       }}
     >
-      <span>UNPOL Policy Assistant — internal mockup</span>
-      <span>Corpus 21 Aug 2026 · 2,410 documents</span>
+      <span>Clara Policy Assistant</span>
+      <span>
+        {corpus
+          ? `Corpus ${corpus.updatedAt ? DATE_FORMAT.format(new Date(corpus.updatedAt)) : "—"} · ${corpus.documentCount.toLocaleString()} documents`
+          : "Corpus —"}
+      </span>
     </footer>
   );
 }

@@ -1,15 +1,7 @@
 import { PlusIcon } from "./icons.jsx";
 import { SUGGESTIONS } from "../answers.js";
 
-const THREAD_HISTORY = [
-  "Home leave every 24 months?",
-  "DSA rate for Nairobi mission",
-  "Vendor sanction check steps",
-  "Outside activity approval",
-  "Paternity leave duration",
-];
-
-export default function ChatScreen({ messages, draft, onDraftChange, onSend, onSuggestionClick, onNewThread }) {
+export default function ChatScreen({ messages, draft, onDraftChange, onSend, onSuggestionClick, onNewThread, atLimit, maxQuestions }) {
   const noMessages = messages.length === 0;
 
   return (
@@ -27,28 +19,36 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
       >
         <button className="btn btn-secondary btn-block" onClick={onNewThread} style={{ margin: 0, gap: 8 }}>
           <PlusIcon />
-          New question
+          New Chat
         </button>
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <div style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-neutral-700)", marginBottom: 10 }}>
-            This week
+            Suggested questions
           </div>
-          {THREAD_HISTORY.map((title, i) => (
-            <div
-              key={title}
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s.q}
+              onClick={() => onSuggestionClick(s)}
               style={{
-                fontSize: 13,
-                padding: "9px 0",
-                borderBottom: i < THREAD_HISTORY.length - 1 ? "1px solid var(--color-divider)" : "none",
+                textAlign: "left",
+                background: "none",
+                border: 0,
+                padding: "10px 0",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
                 cursor: "pointer",
+                fontFamily: "var(--font-body)",
+                color: "inherit",
+                borderBottom: "1px solid var(--color-divider)",
               }}
             >
-              {title}
-            </div>
+              <span style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-accent-700)" }}>
+                {s.cat}
+              </span>
+              <span style={{ fontSize: 13, lineHeight: 1.4 }}>{s.q}</span>
+            </button>
           ))}
-        </div>
-        <div style={{ marginTop: "auto", fontSize: 12, color: "var(--color-neutral-700)", borderTop: "2px solid var(--color-divider)", paddingTop: 12 }}>
-          Corpus updated 21 Aug 2026 · 2,410 documents
         </div>
       </aside>
 
@@ -63,32 +63,6 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
                 <h1 style={{ fontSize: "clamp(30px,4vw,46px)", margin: 0, maxWidth: "22ch" }}>
                   What do you need from the policy library?
                 </h1>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 2, background: "var(--color-divider)" }}>
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s.q}
-                    onClick={() => onSuggestionClick(s)}
-                    style={{
-                      textAlign: "left",
-                      background: "var(--color-bg)",
-                      border: 0,
-                      padding: 18,
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                      cursor: "pointer",
-                      fontFamily: "var(--font-body)",
-                      color: "inherit",
-                      minHeight: 112,
-                    }}
-                  >
-                    <span style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-accent-700)" }}>
-                      {s.cat}
-                    </span>
-                    <span style={{ fontSize: 14, lineHeight: 1.4 }}>{s.q}</span>
-                  </button>
-                ))}
               </div>
               <div style={{ fontSize: 13, color: "var(--color-neutral-700)", borderLeft: "2px solid var(--color-divider)", paddingLeft: 12, maxWidth: "52ch" }}>
                 Out of scope: personal advice, anything outside published policy, and non-policy requests. Those are
@@ -127,9 +101,55 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ fontSize: 15, lineHeight: 1.6 }}>{m.text}</div>
-                    <div style={{ fontSize: 12, color: "var(--color-neutral-700)", borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>
-                      {m.cite}
-                    </div>
+                    {(m.cite || (m.sources && m.sources.length > 0) || (m.relatedPolicies && m.relatedPolicies.length > 0)) && (
+                      <div style={{ fontSize: 12, color: "var(--color-neutral-700)", borderTop: "1px solid var(--color-divider)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+                        {/* Plain-text citation: the offline/canned fallback path has no real files to link to. */}
+                        {m.cite && !m.sources && <div>{m.cite}</div>}
+
+                        {m.sources && m.sources.length > 0 && (
+                          <div>
+                            <strong>Sources: </strong>
+                            {m.sources.map((s, i) => (
+                              <span key={s.number}>
+                                {i > 0 && "; "}
+                                [{s.number}]{" "}
+                                <a href={s.url} target="_blank" rel="noopener noreferrer">
+                                  {s.label}
+                                </a>
+                                {s.pages.length > 0 && (
+                                  <>
+                                    {" "}
+                                    Pg{" "}
+                                    {s.pages.map((p, pi) => (
+                                      <span key={p.page}>
+                                        {pi > 0 && ", "}
+                                        <a href={p.url} target="_blank" rel="noopener noreferrer">
+                                          {p.page}
+                                        </a>
+                                      </span>
+                                    ))}
+                                  </>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {m.relatedPolicies && m.relatedPolicies.length > 0 && (
+                          <div>
+                            <strong>Related policies: </strong>
+                            {m.relatedPolicies.map((r, i) => (
+                              <span key={r.label}>
+                                {i > 0 && ", "}
+                                <a href={r.url} target="_blank" rel="noopener noreferrer">
+                                  {r.label}
+                                </a>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -138,21 +158,29 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
         </div>
 
         <div style={{ borderTop: "2px solid var(--color-divider)", padding: "16px 32px 24px", background: "var(--color-bg)", position: "sticky", bottom: 0 }}>
-          <form onSubmit={onSend} style={{ maxWidth: 820, display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <input
-              className="input"
-              placeholder="Ask about a rule, entitlement or procedure…"
-              value={draft}
-              onChange={onDraftChange}
-              style={{ minHeight: 46, fontSize: 15 }}
-            />
-            <button className="btn btn-primary" type="submit" style={{ minHeight: 46, paddingInline: 20 }}>
-              Send
-            </button>
-          </form>
-          <div style={{ fontSize: 11, color: "var(--color-neutral-700)", marginTop: 10, maxWidth: 820 }}>
-            Answers cite the source paragraph. Verify against the official issuance before acting.
-          </div>
+          {atLimit ? (
+            <div style={{ fontSize: 13, color: "var(--color-neutral-800)", maxWidth: 820 }}>
+              You've reached the {maxQuestions}-question limit for this session. Start a new question to continue.
+            </div>
+          ) : (
+            <>
+              <form onSubmit={onSend} style={{ maxWidth: 820, display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <input
+                  className="input"
+                  placeholder="Ask about a rule, entitlement or procedure…"
+                  value={draft}
+                  onChange={onDraftChange}
+                  style={{ minHeight: 46, fontSize: 15 }}
+                />
+                <button className="btn btn-primary" type="submit" style={{ minHeight: 46, paddingInline: 20 }}>
+                  Send
+                </button>
+              </form>
+              <div style={{ fontSize: 11, color: "var(--color-neutral-700)", marginTop: 10, maxWidth: 820 }}>
+                Answers cite the source paragraph. Verify against the official issuance before acting.
+              </div>
+            </>
+          )}
         </div>
       </section>
     </main>

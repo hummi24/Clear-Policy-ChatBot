@@ -1,6 +1,16 @@
+import { useEffect, useState } from "react";
 import { ArrowRightIcon, DashboardIcon } from "./icons.jsx";
+import { fetchDashboardSummary } from "../api.js";
 
 export default function HomeScreen({ onGoChat, onGoDash }) {
+  const [summary, setSummary] = useState(null);
+
+  useEffect(() => {
+    fetchDashboardSummary().then(setSummary).catch(() => {});
+  }, []);
+
+  const totalUncovered = summary ? summary.uncoveredCategories.reduce((sum, c) => sum + c.count, 0) : null;
+
   return (
     <main data-screen-label="Home" style={{ flex: 1, display: "flex", flexDirection: "column" }}>
       <section style={{ padding: "56px 32px 40px", borderBottom: "2px solid var(--color-divider)", maxWidth: 1100 }}>
@@ -57,11 +67,15 @@ export default function HomeScreen({ onGoChat, onGoDash }) {
           <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
             <div style={{ display: "flex", gap: 28 }}>
               <div>
-                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 28, lineHeight: 1 }}>18,432</div>
+                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 28, lineHeight: 1 }}>
+                  {summary ? summary.totalQuestions.toLocaleString() : "—"}
+                </div>
                 <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--color-neutral-700)" }}>Questions</div>
               </div>
               <div>
-                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 28, lineHeight: 1, color: "var(--color-accent-700)" }}>1,146</div>
+                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 28, lineHeight: 1, color: "var(--color-accent-700)" }}>
+                  {totalUncovered !== null ? totalUncovered.toLocaleString() : "—"}
+                </div>
                 <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--color-neutral-700)" }}>Out of scope</div>
               </div>
             </div>

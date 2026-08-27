@@ -1,6 +1,6 @@
 import { DashboardIcon } from "./icons.jsx";
 
-export default function Nav({ onGoHome, onGoChat, onGoDash, onGoSettings }) {
+export default function Nav({ onGoHome, onGoChat, onGoDash }) {
   return (
     <header
       className="nav"
@@ -35,9 +35,6 @@ export default function Nav({ onGoHome, onGoChat, onGoDash, onGoSettings }) {
         >
           Dashboard
           <DashboardIcon />
-        </a>
-        <a href="#" onClick={(e) => { e.preventDefault(); onGoSettings(); }} style={{ textDecoration: "none", fontSize: 14 }}>
-          Settings
         </a>
       </nav>
     </header>

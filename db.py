@@ -31,7 +31,7 @@ import json
 import os
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 
@@ -40,6 +40,7 @@ load_dotenv()
 _pipeline_url = None
 _token = None
 _table_ready = False
+_doc_usage_table_ready = False
 
 
 def _get_pipeline_url() -> str:
@@ -138,6 +139,48 @@ def _ensure_table() -> None:
         _table_ready = True
 
 
+def _ensure_doc_usage_table() -> None:
+    global _doc_usage_table_ready
+    if not _doc_usage_table_ready:
+        _execute(
+            """
+            CREATE TABLE IF NOT EXISTS doc_usage_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                source TEXT NOT NULL
+            )
+            """
+        )
+        _doc_usage_table_ready = True
+
+
+def log_doc_usage(sources: list[str]) -> None:
+    """One row per source document actually cited in an answer - see
+    server.py's build_citation(), whose `used_sources` this is called with.
+    Powers the manager dashboard's "top documents" chart."""
+    if not sources:
+        return
+    _ensure_doc_usage_table()
+    created_at = datetime.now(timezone.utc).isoformat()
+    for source in sources:
+        _execute(
+            "INSERT INTO doc_usage_log (created_at, source) VALUES (?, ?)",
+            [created_at, source],
+        )
+
+
+def top_documents(limit: int = 10) -> list[tuple[str, int]]:
+    """Most-cited source documents overall - which policies the assistant
+    actually draws answers from most often."""
+    _ensure_doc_usage_table()
+    rows = _execute(
+        "SELECT source, COUNT(*) AS n FROM doc_usage_log "
+        "GROUP BY source ORDER BY n DESC LIMIT ?",
+        [limit],
+    )
+    return [(row[0], row[1]) for row in rows]
+
+
 def log_qa(question: str, answer: str, answered: bool, category: str) -> None:
     _ensure_table()
     _execute(
@@ -200,3 +243,33 @@ def total_questions() -> int:
     _ensure_table()
     rows = _execute("SELECT COUNT(*) FROM qa_log")
     return rows[0][0]
+
+
+def all_questions() -> list[str]:
+    """Every question ever logged, oldest first - used by the one-off
+    backfill script that replays past questions to populate doc_usage_log
+    with citations for conversations that predate that table."""
+    _ensure_table()
+    rows = _execute("SELECT question FROM qa_log ORDER BY created_at ASC")
+    return [row[0] for row in rows]
+
+
+def weekly_volume(weeks: int = 12) -> list[tuple[str, int]]:
+    """Question counts for the last `weeks` ISO weeks, oldest first. Weeks
+    with no questions logged are included with a count of 0 so charts get a
+    continuous axis instead of gaps."""
+    _ensure_table()
+    rows = _execute(
+        "SELECT strftime('%Y-%W', created_at) AS week, COUNT(*) AS n FROM qa_log "
+        "GROUP BY week ORDER BY week DESC LIMIT ?",
+        [weeks],
+    )
+    by_week = {row[0]: row[1] for row in rows}
+
+    today = datetime.now(timezone.utc)
+    result = []
+    for i in range(weeks - 1, -1, -1):
+        week_date = today - timedelta(weeks=i)
+        key = week_date.strftime("%Y-%W")
+        result.append((key, by_week.get(key, 0)))
+    return result
