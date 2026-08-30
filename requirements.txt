@@ -1,6 +1,11 @@
 # Vector store
 chromadb==1.5.9
 
+# Document centroid math (ingestion.py, retrieval.py's dependency mapper) -
+# already pulled in transitively by chromadb, pinned explicitly since it's
+# now imported directly too.
+numpy==2.5.2
+
 # PDF parsing + chunking
 docling==2.111.0
 

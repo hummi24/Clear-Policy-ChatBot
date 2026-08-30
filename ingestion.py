@@ -16,6 +16,7 @@ Usage:
 from pathlib import Path
 
 import chromadb
+import numpy as np
 from docling.chunking import HybridChunker
 from docling.document_converter import DocumentConverter
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -24,11 +25,18 @@ from langchain_huggingface import HuggingFaceEmbeddings
 
 # The current directory extracted. If file is run from any other folder it will stil fetch properly
 BASE_DIR = Path(__file__).parent
-# Document files and sample files created for storage of chunks. 
+# Document files and sample files created for storage of chunks.
 PDF_DIR = BASE_DIR / "UN docs"
 MARKDOWN_OUTPUT = BASE_DIR / "chunks.md"
 CHROMA_DIR = BASE_DIR / "chroma_db"
 COLLECTION_NAME = "un_policies"
+# Separate collection, same Chroma store: one centroid vector per source
+# document (the average of that document's chunk embeddings), not chunks -
+# keeping it apart from COLLECTION_NAME means it's never picked up by the
+# chunk-level semantic/keyword search in retrieval.py's retriever_node.
+# retrieval.py's policy_dependency_mapper_node reads these to find documents
+# related to whichever ones an answer actually cited.
+CENTROID_COLLECTION_NAME = "un_policies_centroids"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
@@ -101,8 +109,12 @@ def save_chunks_to_markdown(chunks: list[dict], output_path: Path) -> None:
 
 # --- Step 3: Embed chunks and store them in Chroma ------------------------
 
-def store_chunks_in_chroma(chunks: list[dict], persist_dir: Path, collection_name: str) -> None:
-    """Turn each chunk's text into an embedding and store it (with metadata) in Chroma."""
+def store_chunks_in_chroma(chunks: list[dict], persist_dir: Path, collection_name: str) -> list[list[float]]:
+    """Turn each chunk's text into an embedding and store it (with metadata) in Chroma.
+
+    Returns the embeddings (same order as chunks) so store_document_centroids
+    can reuse them instead of re-embedding everything a second time.
+    """
     print("Loading embedding model...")
     embedder = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL)
 
@@ -130,6 +142,34 @@ def store_chunks_in_chroma(chunks: list[dict], persist_dir: Path, collection_nam
         ],
     )
     print(f"Stored {collection.count()} chunks in Chroma collection '{collection_name}'")
+    return embeddings
+
+
+# --- Step 4: Compute + store per-document centroids ------------------------
+
+def store_document_centroids(
+    chunks: list[dict], embeddings: list[list[float]], persist_dir: Path, collection_name: str
+) -> None:
+    """Average each document's chunk embeddings into one centroid vector per
+    source document, then store those in their own Chroma collection, keyed
+    by source filename (one row per document, not per chunk).
+    """
+    vectors_by_source: dict[str, list[list[float]]] = {}
+    for chunk, embedding in zip(chunks, embeddings):
+        vectors_by_source.setdefault(chunk["source"], []).append(embedding)
+
+    sources = sorted(vectors_by_source)
+    centroids = [np.mean(vectors_by_source[source], axis=0).tolist() for source in sources]
+
+    client = chromadb.PersistentClient(path=str(persist_dir))
+    collection = client.get_or_create_collection(collection_name)
+    collection.upsert(
+        ids=sources,
+        documents=sources,
+        embeddings=centroids,
+        metadatas=[{"source": source} for source in sources],
+    )
+    print(f"Stored {collection.count()} document centroids in Chroma collection '{collection_name}'")
 
 
 # --- Run the full pipeline -------------------------------------------------
@@ -141,7 +181,8 @@ def main() -> None:
         return
 
     save_chunks_to_markdown(chunks, MARKDOWN_OUTPUT)
-    store_chunks_in_chroma(chunks, CHROMA_DIR, COLLECTION_NAME)
+    embeddings = store_chunks_in_chroma(chunks, CHROMA_DIR, COLLECTION_NAME)
+    store_document_centroids(chunks, embeddings, CHROMA_DIR, CENTROID_COLLECTION_NAME)
 
 
 if __name__ == "__main__":

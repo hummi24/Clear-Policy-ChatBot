@@ -7,7 +7,7 @@ ingestion.py already chunked the PDFs and stored them (with embeddings) in
 a Chroma collection on disk. This file reads from that same collection and
 answers a query using these steps:
 
-    Query Planner (LLM) -> Retriever -> [in scope?] -> Retrieval Grader (LLM) -> [good enough?] -> Policy Dependency Mapper -> Answer Generator (LLM) -> Citation Formatter -> End
+    Query Planner (LLM) -> Retriever -> [in scope?] -> Retrieval Grader (LLM) -> [good enough?] -> Answer Generator (LLM) -> Policy Dependency Mapper -> Citation Formatter -> End
                                        -> [out of scope] -> Out of Scope Response -> End
                                                           -> [not good enough, retries left] -> back to Query Planner
 
@@ -20,6 +20,13 @@ judges them insufficient to actually answer the question, the graph loops
 back to the Query Planner (up to MAX_RETRIEVAL_RETRIES times) so it can try
 different search queries, instead of pushing ahead with a weak answer.
 
+Policy Dependency Mapper runs after the Answer Generator (not before it)
+because it works off the documents the answer actually cited
+(used_sources), not every chunk that was merely retrieved - it compares
+each cited document's precomputed centroid vector (see ingestion.py's
+store_document_centroids) against every other document's centroid and
+suggests the closest ones.
+
 Usage:
     python retrieval.py
 """
@@ -31,6 +38,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import chromadb
+import numpy as np
 from dotenv import load_dotenv
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
@@ -47,12 +55,16 @@ load_dotenv()
 BASE_DIR = Path(__file__).parent
 CHROMA_DIR = BASE_DIR / "chroma_db"
 COLLECTION_NAME = "un_policies"
+# Must match ingestion.py's CENTROID_COLLECTION_NAME - one precomputed
+# centroid vector per source document, used by policy_dependency_mapper_node.
+CENTROID_COLLECTION_NAME = "un_policies_centroids"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 SEMANTIC_TOP_K = 5   # how many semantic search results to fetch per query
 KEYWORD_TOP_K = 5    # how many keyword search results to fetch
 MAX_PLANNED_QUERIES = 3  # how many targeted searches the query planner generates
 MAX_RETRIEVAL_RETRIES = 2  # how many times to re-run query planner if retrieval grades "not good enough"
+RELATED_POLICIES_TOP_N = 3  # how many related-document suggestions the dependency mapper returns, always - no similarity cutoff
 
 # A session is capped at this many questions (see gui.py, which imports this
 # constant rather than defining its own copy).
@@ -114,7 +126,7 @@ class ChatState(TypedDict):
     best_distance: float | None   # closest semantic match distance (lower = more similar); None if no semantic hits at all
     retrieval_attempts: int       # how many times retrieval has been graded (caps the query-planner retry loop)
     retrieval_good: bool          # whether the retrieval grader judged retrieved_chunks sufficient to answer
-    related_policies: list[str]   # other policy documents referenced by the chunks
+    related_policies: list[str]   # other documents whose centroid is closest to the cited sources' centroids
     llm_answer: str               # answer written by the LLM from the chunks
     used_sources: list[dict]      # sources the LLM actually relied on: [{"source": ..., "page": ...}]
     final_answer: str             # the LLM answer, with sources appended
@@ -128,6 +140,8 @@ _embedder = None
 _collection = None
 _all_chunks = None
 _llm = None
+_centroid_collection = None
+_document_centroids = None
 
 def get_embedder() -> HuggingFaceEmbeddings:
     global _embedder
@@ -168,6 +182,31 @@ def get_all_chunks():
     if _all_chunks is None:
         _all_chunks = get_collection().get(include=["documents", "metadatas"])
     return _all_chunks
+
+
+def get_centroid_collection():
+    """Connect to the Chroma collection of precomputed per-document centroids
+    that ingestion.py's store_document_centroids built - one row per source
+    document, not per chunk."""
+    global _centroid_collection
+    if _centroid_collection is None:
+        client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+        _centroid_collection = client.get_or_create_collection(CENTROID_COLLECTION_NAME)
+    return _centroid_collection
+
+
+def get_document_centroids() -> dict[str, np.ndarray]:
+    """Fetch every precomputed document centroid once; reuse across nodes and
+    questions. Keyed by source filename (that's the id each centroid was
+    upserted under in ingestion.py)."""
+    global _document_centroids
+    if _document_centroids is None:
+        data = get_centroid_collection().get(include=["embeddings"])
+        _document_centroids = {
+            source: np.array(embedding, dtype=float)
+            for source, embedding in zip(data["ids"], data["embeddings"])
+        }
+    return _document_centroids
 
 
 # --- 2. Node 1: Query Planner --------------------------------------------------
@@ -411,33 +450,7 @@ def route_after_retrieval_grade(state: ChatState) -> str:
     return "retry"
 
 
-# --- 4. Node 3: Policy Dependency Mapper --------------------------------------
-# Looks at the text of every retrieved chunk and checks whether it mentions
-# another policy document by name. Every unique "source" filename already
-# stored in Chroma is treated as a known policy name, then we do a simple
-# substring check - no NLP required for a first version.
-
-def policy_dependency_mapper_node(state: ChatState) -> dict:
-    all_metadata = get_all_chunks()["metadatas"]
-    known_sources = {meta.get("source", "") for meta in all_metadata if meta.get("source")}
-
-    related = set()
-    for chunk in state["retrieved_chunks"]:
-        text_lower = chunk["text"].lower()
-        for source_name in known_sources:
-            if source_name == chunk["source"]:
-                continue  # a chunk referencing its own document isn't a "dependency"
-
-            # Compare using the filename without extension/underscores so
-            # names like "sick_leave.consolidated" still match loosely.
-            name_hint = Path(source_name).stem.replace("_", " ").replace(".", " ").lower()
-            if name_hint and name_hint in text_lower:
-                related.add(source_name)
-
-    return {"related_policies": sorted(related)}
-
-
-# --- 5. Node 4: Answer Generator ----------------------------------------------
+# --- 4. Node 3: Answer Generator ----------------------------------------------
 # This is where the LLM comes in. Everything before this node just found and
 # organized information; this node asks the LLM to actually read the
 # retrieved chunks and write an answer to the user's question, grounded in
@@ -532,6 +545,51 @@ def answer_generator_node(state: ChatState) -> dict:
     return {"llm_answer": answer, "used_sources": used_sources}
 
 
+# --- 5. Node 4: Policy Dependency Mapper --------------------------------------
+# Runs on the documents the answer actually cited (state["used_sources"]),
+# not every chunk that was merely retrieved. For each cited document, ranks
+# every *other* document by cosine similarity between their precomputed
+# centroid vectors (see ingestion.py's store_document_centroids - one
+# centroid per source document, the average of its chunk embeddings). The
+# per-cited-document rankings are then merged by summing scores, so a
+# candidate document similar to several cited documents outranks one
+# similar to only one. No similarity cutoff (unlike SCOPE_DISTANCE_THRESHOLD
+# above) - this always returns the top RELATED_POLICIES_TOP_N candidates,
+# however weak the similarity.
+
+def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+
+def suggest_related_policies(cited_sources: list[str]) -> list[tuple[str, float]]:
+    """Rank other documents by centroid similarity to the given cited sources.
+
+    Returns up to RELATED_POLICIES_TOP_N (source, combined_score) pairs,
+    sorted highest first, never including a cited source itself.
+    """
+    centroids = get_document_centroids()
+    cited_set = set(cited_sources)
+
+    combined_scores: dict[str, float] = {}
+    for cited in cited_sources:
+        cited_vector = centroids.get(cited)
+        if cited_vector is None:
+            continue
+        for candidate, vector in centroids.items():
+            if candidate in cited_set:
+                continue
+            combined_scores[candidate] = combined_scores.get(candidate, 0.0) + cosine_similarity(cited_vector, vector)
+
+    ranked = sorted(combined_scores.items(), key=lambda pair: pair[1], reverse=True)
+    return ranked[:RELATED_POLICIES_TOP_N]
+
+
+def policy_dependency_mapper_node(state: ChatState) -> dict:
+    cited_sources = sorted({entry["source"] for entry in state["used_sources"]})
+    suggestions = suggest_related_policies(cited_sources)
+    return {"related_policies": [source for source, _score in suggestions]}
+
+
 # --- 6. Node 5: Citation Formatter --------------------------------------------
 # Appends the source list to the LLM's answer: only the sources the LLM
 # actually used (from answer_generator_node), followed by any related
@@ -563,7 +621,7 @@ def citation_formatter_node(state: ChatState) -> dict:
     related_policies = [s for s in state["related_policies"] if s not in used_source_names]
     if related_policies:
         lines.append("")
-        lines.append("Related policies referenced in these chunks:")
+        lines.append("Related policies (by document similarity):")
         for policy in related_policies:
             lines.append(f"- {policy}")
 
@@ -615,12 +673,12 @@ def build_graph():
         "retrieval_grader",
         route_after_retrieval_grade,
         {
-            "good": "policy_dependency_mapper",
+            "good": "answer_generator",
             "retry": "query_planner",
         },
     )
-    graph.add_edge("policy_dependency_mapper", "answer_generator")
-    graph.add_edge("answer_generator", "citation_formatter")
+    graph.add_edge("answer_generator", "policy_dependency_mapper")
+    graph.add_edge("policy_dependency_mapper", "citation_formatter")
     graph.add_edge("citation_formatter", END)
     graph.add_edge("out_of_scope_response", END)
 
