@@ -128,7 +128,7 @@ class ChatState(TypedDict):
     retrieval_good: bool          # whether the retrieval grader judged retrieved_chunks sufficient to answer
     related_policies: list[str]   # other documents whose centroid is closest to the cited sources' centroids
     llm_answer: str               # answer written by the LLM from the chunks
-    used_sources: list[dict]      # sources the LLM actually relied on: [{"source": ..., "page": ...}]
+    used_sources: list[dict]      # sources the LLM actually cited inline: [{"source": ..., "page": ..., "number": ...}]
     final_answer: str             # the LLM answer, with sources appended
 
 
@@ -453,10 +453,28 @@ def route_after_retrieval_grade(state: ChatState) -> str:
 # --- 4. Node 3: Answer Generator ----------------------------------------------
 # This is where the LLM comes in. Everything before this node just found and
 # organized information; this node asks the LLM to actually read the
-# retrieved chunks and write an answer to the user's question, grounded in
-# that text. We also ask it to report which excerpt numbers it actually
-# relied on, so the source list downstream reflects what was used - not
-# just everything that was handed to it.
+# retrieved chunks and write an answer, citing which numbered source backs
+# each claim inline (e.g. "...may not accept personal gifts [2].") using the
+# same per-document numbers citation_formatter_node (and gui.py/server.py)
+# use to render the "Sources:" list - so a number in the prose always means
+# the same document as that number in the source list, instead of two
+# independently-assigned numbering schemes that can drift apart.
+
+def assign_document_numbers(chunks: list[dict]) -> dict[str, int]:
+    """Number each unique source document by the order it first appears among
+    the given chunks (1-based). The Answer Generator shows these numbers to
+    the LLM as citation labels; every citation renderer (citation_formatter_node
+    here, plus gui.py's format_citations_html and server.py's build_citation)
+    must reuse the *same* number for a given source rather than re-enumerating
+    on their own, or the numbers in the prose and in the source list drift
+    apart - which is exactly the bug this replaced.
+    """
+    numbers: dict[str, int] = {}
+    for chunk in chunks:
+        if chunk["source"] not in numbers:
+            numbers[chunk["source"]] = len(numbers) + 1
+    return numbers
+
 
 ANSWER_SYSTEM_PROMPT = """
 You are a helpful assistant answering questions about UN policies.
@@ -472,32 +490,32 @@ and non-repetitive given what's already been said - never as a source of
 facts. Every factual claim must still come from the excerpts provided below
 for this question.
 
-Write the answer as plain paragraphs or a simple bullet list. Do not use
-Markdown tables. Keep the answer concise.
+Each excerpt below is labeled with a bracketed source number, e.g. "[2]".
+Excerpts from the same source document share the same number - that is
+expected, not an error.
 
-Do not add inline citation markers, footnotes, or bracket references of any
-kind (e.g. [1], (source: ...), 【2†3.1】) inside the answer text - the source
-list is appended separately after your answer, so the answer itself should
-read as plain, uninterrupted prose/bullets with no reference marks.
+Cite your source inline, right after the sentence or clause it supports, by
+adding that excerpt's bracketed number, e.g.:
+"Staff members may not accept personal gifts from governments [2]."
+If a claim draws on more than one source, cite them together, e.g. "[2][4]".
+Use ONLY the numbers shown before the excerpts below - never invent a
+number, and never cite a number that was not shown to you. Do not add any
+other kind of footnote, marker, or reference (e.g. "(source: ...)",
+"【2†3.1】") - only the bracketed numbers described above.
 
-After the answer, on its own final line, list the excerpt numbers you actually
-relied on to write the answer, in this exact format:
-
-USED_EXCERPTS: 1, 3
-
-If none of the excerpts were useful, write:
-
-USED_EXCERPTS: none
+Write the answer as plain paragraphs or a simple bullet list, with citation
+numbers inline as described above. Do not use Markdown tables. Keep the
+answer concise.
 """
 
-USED_EXCERPTS_PATTERN = re.compile(r"USED_EXCERPTS:\s*(.*)", re.IGNORECASE)
-
 # Belt-and-suspenders: some models (this project's gpt-oss:120b-cloud
-# included) add inline citation markers like "【2†3.1】" out of habit even
-# when told not to. Strip anything wrapped in these full-width brackets so
-# the answer stays plain prose - the real source list is appended separately
-# by citation_formatter_node.
+# included) add citation markers like "【2†3.1】" out of habit even when told
+# to use only the plain "[n]" format above. Strip anything wrapped in these
+# full-width brackets - they're never a number we assigned, so they're never
+# a citation worth keeping.
 INLINE_CITATION_PATTERN = re.compile(r"\s*【[^】]*】")
+
+CITATION_NUMBER_PATTERN = re.compile(r"\[(\d+)\]")
 
 def answer_generator_node(state: ChatState) -> dict:
     chunks = state["retrieved_chunks"]
@@ -507,9 +525,11 @@ def answer_generator_node(state: ChatState) -> dict:
             "used_sources": [],
         }
 
+    doc_numbers = assign_document_numbers(chunks)
+
     excerpts = "\n\n".join(
-        f"[{i}] (source: {chunk['source']})\n{chunk['text']}"
-        for i, chunk in enumerate(chunks, start=1)
+        f"[{doc_numbers[chunk['source']]}] (source: {chunk['source']})\n{chunk['text']}"
+        for chunk in chunks
     )
 
     user_prompt = (
@@ -524,23 +544,31 @@ def answer_generator_node(state: ChatState) -> dict:
     response = get_llm().invoke(messages)
     answer = INLINE_CITATION_PATTERN.sub("", response.content)
 
-    # Strip the "USED_EXCERPTS: 1, 3" line off the end and turn the excerpt
-    # numbers into the source filenames they came from, de-duplicated and in
-    # the order the model listed them. If the model said "none" or the line
-    # is missing/unparsable, used_sources stays empty - we'd rather show no
-    # sources than guess, and the answer text should already say the
-    # excerpts weren't enough to answer (per the system prompt).
+    # The citation numbers ARE the used-sources signal now - no separate
+    # "USED_EXCERPTS: ..." line to parse. Scan the answer text itself for the
+    # bracketed numbers the model actually cited, in the order they first
+    # appear, ignoring any number that isn't one we actually assigned (a
+    # hallucinated or stray digit shouldn't fabricate a source).
+    number_to_source = {number: source for source, number in doc_numbers.items()}
+    cited_numbers = []
+    for match in CITATION_NUMBER_PATTERN.finditer(answer):
+        number = int(match.group(1))
+        if number in number_to_source and number not in cited_numbers:
+            cited_numbers.append(number)
+
+    # A citation number covers a whole document, not one specific excerpt, so
+    # for each cited document list every page among the retrieved chunks that
+    # came from it - we no longer know which single excerpt backed which
+    # specific sentence, only which document(s) the model says it drew from.
     used_sources = []
-    match = USED_EXCERPTS_PATTERN.search(answer)
-    if match:
-        answer = answer[:match.start()].rstrip()
-        for number in re.findall(r"\d+", match.group(1)):
-            index = int(number)
-            if 1 <= index <= len(chunks):
-                chunk = chunks[index - 1]
-                entry = {"source": chunk["source"], "page": chunk.get("page", -1)}
-                if entry not in used_sources:
-                    used_sources.append(entry)
+    for number in cited_numbers:
+        source = number_to_source[number]
+        pages = sorted({
+            chunk["page"] for chunk in chunks
+            if chunk["source"] == source and chunk.get("page", -1) is not None and chunk.get("page", -1) >= 0
+        })
+        for page in pages or [-1]:
+            used_sources.append({"source": source, "page": page, "number": number})
 
     return {"llm_answer": answer, "used_sources": used_sources}
 
@@ -602,18 +630,23 @@ def citation_formatter_node(state: ChatState) -> dict:
         lines.append("Sources:")
         # Group pages under each source so a source is only named once, with
         # every page it was cited from listed together beside it, instead of
-        # repeating the source name on a separate line per page. Each source
-        # gets a [n] citation number for easy reference from the answer text.
+        # repeating the source name on a separate line per page. Each entry
+        # already carries the citation "number" answer_generator_node showed
+        # the LLM inline - reuse it here rather than re-enumerating, so "[2]"
+        # in the answer text and "[2]" in this list always mean the same doc.
         pages_by_source: dict[str, list[int]] = {}
+        number_by_source: dict[str, int] = {}
         for entry in state["used_sources"]:
+            source = entry["source"]
+            number_by_source[source] = entry["number"]
             page = entry.get("page", -1)
-            page_list = pages_by_source.setdefault(entry["source"], [])
+            page_list = pages_by_source.setdefault(source, [])
             if page and page >= 0 and page not in page_list:
                 page_list.append(page)
 
-        for i, (source, pages) in enumerate(pages_by_source.items(), start=1):
+        for source, pages in sorted(pages_by_source.items(), key=lambda pair: number_by_source[pair[0]]):
             pages_suffix = f" Pg {', '.join(str(p) for p in sorted(pages))}" if pages else ""
-            lines.append(f"[{i}] {source}{pages_suffix}")
+            lines.append(f"[{number_by_source[source]}] {source}{pages_suffix}")
 
     # A document already listed under "Sources" shouldn't also show up here
     # just because another chunk happened to name-drop it.

@@ -1,0 +1,989 @@
+========================================
+FILE: frontend/vite.config.js
+========================================
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// Dev server proxies /api/* to a future backend (FastAPI) on :8000.
+// Until that backend exists, src/api.js falls back to canned mock answers.
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://localhost:8000",
+        changeOrigin: true,
+      },
+    },
+  },
+});
+
+========================================
+FILE: frontend/src/main.jsx
+========================================
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App.jsx";
+import "./theme.css";
+import "./index.css";
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+========================================
+FILE: frontend/src/App.jsx
+========================================
+import { useEffect, useState } from "react";
+import Nav from "./components/Nav.jsx";
+import Footer from "./components/Footer.jsx";
+import HomeScreen from "./components/HomeScreen.jsx";
+import GateScreen from "./components/GateScreen.jsx";
+import ChatScreen from "./components/ChatScreen.jsx";
+import DashboardScreen from "./components/DashboardScreen.jsx";
+import UnrelatedScreen from "./components/UnrelatedScreen.jsx";
+import { CANNED } from "./answers.js";
+import { askQuestion, dashboardLogin, fetchConfig } from "./api.js";
+
+// Screen/state machine ported from the design mockup's data-dc-script
+// Component class (project "Chatbot UI mockups", "UN Policy Assistant.dc.html").
+export default function App() {
+  const [screen, setScreen] = useState("home");
+  const [pw, setPw] = useState("");
+  const [pwErr, setPwErr] = useState(false);
+  const [pwChecking, setPwChecking] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [turn, setTurn] = useState(0);
+  // MAX_QUESTIONS_PER_SESSION in retrieval.py - fetched so this can't drift
+  // from the backend's actual cap. Falls back to that same default if the
+  // backend isn't reachable yet.
+  const [maxQuestions, setMaxQuestions] = useState(5);
+
+  useEffect(() => {
+    fetchConfig()
+      .then((c) => setMaxQuestions(c.maxQuestionsPerSession))
+      .catch(() => {});
+  }, []);
+
+  const goHome = () => setScreen("home");
+  const goChat = () => setScreen("chat");
+  const goUnrelated = () => setScreen("unrelated");
+
+  const goDash = () => {
+    if (unlocked) {
+      setScreen("dash");
+    } else {
+      setPw("");
+      setPwErr(false);
+      setScreen("gate");
+    }
+  };
+
+  const submitPw = async (e) => {
+    e.preventDefault();
+    setPwChecking(true);
+    try {
+      const ok = await dashboardLogin(pw);
+      if (ok) {
+        setUnlocked(true);
+        setPwErr(false);
+        setScreen("dash");
+      } else {
+        setPwErr(true);
+      }
+    } catch {
+      setPwErr(true);
+    } finally {
+      setPwChecking(false);
+    }
+  };
+
+  const atLimit = turn >= maxQuestions;
+
+  const ask = async (q, given) => {
+    if (atLimit) return;
+    const fallback = given || CANNED[turn % CANNED.length];
+    const history = messages.map((m) => ({ role: m.isUser ? "user" : "assistant", content: m.text }));
+    setTurn((t) => t + 1);
+    setDraft("");
+    setMessages((m) => [...m, { isUser: true, isBot: false, text: q }]);
+    const reply = await askQuestion(q, history, fallback);
+    setMessages((m) => [
+      ...m,
+      { isUser: false, isBot: true, text: reply.text, cite: reply.cite, sources: reply.sources, relatedPolicies: reply.relatedPolicies },
+    ]);
+  };
+
+  const send = (e) => {
+    e.preventDefault();
+    const q = draft.trim();
+    if (q) ask(q);
+  };
+
+  const newThread = () => {
+    setMessages([]);
+    setDraft("");
+    setTurn(0);
+    setScreen("chat");
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--color-bg)", color: "var(--color-text)", fontFamily: "var(--font-body)" }}>
+      <Nav onGoHome={goHome} onGoChat={goChat} onGoDash={goDash} />
+
+      {screen === "home" && <HomeScreen onGoChat={goChat} onGoDash={goDash} />}
+
+      {screen === "gate" && (
+        <GateScreen
+          pw={pw}
+          pwErr={pwErr}
+          pwChecking={pwChecking}
+          onPwChange={(e) => {
+            setPw(e.target.value);
+            setPwErr(false);
+          }}
+          onSubmit={submitPw}
+          onGoHome={goHome}
+        />
+      )}
+
+      {screen === "chat" && (
+        <ChatScreen
+          messages={messages}
+          draft={draft}
+          onDraftChange={(e) => setDraft(e.target.value)}
+          onSend={send}
+          onSuggestionClick={(s) => ask(s.q, s.answer)}
+          onNewThread={newThread}
+          atLimit={atLimit}
+          maxQuestions={maxQuestions}
+        />
+      )}
+
+      {screen === "dash" && <DashboardScreen onGoUnrelated={goUnrelated} />}
+
+      {screen === "unrelated" && <UnrelatedScreen onGoDash={() => setScreen("dash")} />}
+
+      <Footer />
+    </div>
+  );
+}
+
+========================================
+FILE: frontend/src/api.js
+========================================
+// Talks to the FastAPI backend (server.py), proxied to :8000 in
+// vite.config.js. If the backend is unreachable or errors out, askQuestion
+// falls back to the supplied canned answer so the chat UI still works.
+
+// A real pipeline run (query planner -> retrieval -> grading -> answer
+// generation, with up to 2 retries) can take well over the old 3s mock
+// timeout, so this is generous.
+const CHAT_TIMEOUT_MS = 45000;
+
+export async function fetchConfig() {
+  const res = await fetch("/api/config");
+  if (!res.ok) throw new Error(`backend responded ${res.status}`);
+  return res.json();
+}
+
+export async function askQuestion(question, history, fallbackAnswer) {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: question, history }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) throw new Error(`backend responded ${res.status}`);
+    const data = await res.json();
+    return { text: data.answer, sources: data.sources, relatedPolicies: data.relatedPolicies };
+  } catch {
+    return fallbackAnswer;
+  }
+}
+
+export async function dashboardLogin(password) {
+  const res = await fetch("/api/dashboard/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) throw new Error(`backend responded ${res.status}`);
+  const data = await res.json();
+  return data.ok;
+}
+
+export async function fetchDashboardSummary() {
+  const res = await fetch("/api/dashboard/summary");
+  if (!res.ok) throw new Error(`backend responded ${res.status}`);
+  return res.json();
+}
+
+export async function fetchUncoveredQuestions(category) {
+  const res = await fetch(`/api/dashboard/uncovered/${encodeURIComponent(category)}`);
+  if (!res.ok) throw new Error(`backend responded ${res.status}`);
+  const data = await res.json();
+  return data.questions;
+}
+
+========================================
+FILE: frontend/src/answers.js
+========================================
+// Canned demo answers, ported verbatim from the design mockup's
+// data-dc-script block (project "Chatbot UI mockups",
+// "UN Policy Assistant.dc.html"). These stand in until this UI is wired to
+// a real backend (see api.js).
+export const CANNED = [
+  {
+    text: "Home leave travel is granted once every 24 months for staff serving at designated duty stations, and once every 12 months at duty stations with especially difficult conditions. Eligibility begins after 12 months of qualifying service.",
+    cite: "Staff Rule 5.2 (a)–(c) · ST/AI/2015/2 §4 · updated 12 Jun 2026",
+  },
+  {
+    text: "The daily subsistence allowance is set by ICSC for each duty station and covers lodging, meals and incidental expenses. Claims above the published rate need written authorisation from the certifying officer before travel.",
+    cite: "ST/AI/2013/3 §12 · ICSC DSA circular, Aug 2026",
+  },
+  {
+    text: "Before any award above USD 40,000, a vendor sanction and eligibility check must be recorded in the procurement file, including UN Global Marketplace status and the consolidated sanctions list screening.",
+    cite: "Procurement Manual rev. 8 §9.4 · ST/SGB/2018/1",
+  },
+];
+
+export const OUTSIDE_ACTIVITY_ANSWER = {
+  text: "Outside activities, including honours, gifts and remuneration from any external source, require prior written approval from the Secretary-General through your head of office. Approval is refused where the activity conflicts with your official functions or the interests of the Organization.",
+  cite: "Staff Regulation 1.2 (n)–(p) · ST/AI/2000/13 §6",
+};
+
+export const SUGGESTIONS = [
+  { cat: "Leave", q: "How often can I take home leave travel?", answer: CANNED[0] },
+  { cat: "Travel", q: "What DSA rate applies to a mission in Nairobi?", answer: CANNED[1] },
+  { cat: "Procurement", q: "When is a vendor sanction check required?", answer: CANNED[2] },
+  { cat: "Conduct", q: "Do I need approval for an outside activity?", answer: OUTSIDE_ACTIVITY_ANSWER },
+];
+
+========================================
+FILE: frontend/src/components/icons.jsx
+========================================
+export function ArrowRightIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+export function DashboardIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <rect x="4" y="11" width="16" height="10" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+export function PlusIcon({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+========================================
+FILE: frontend/src/components/Nav.jsx
+========================================
+import { DashboardIcon } from "./icons.jsx";
+
+export default function Nav({ onGoHome, onGoChat, onGoDash }) {
+  return (
+    <header
+      className="nav"
+      style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--color-bg)", flexWrap: "wrap", rowGap: 8 }}
+    >
+      <div className="nav-brand" style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+        UNPOL
+        <span
+          style={{
+            fontSize: 11,
+            letterSpacing: ".14em",
+            textTransform: "uppercase",
+            fontFamily: "var(--font-body)",
+            fontWeight: 400,
+            color: "var(--color-neutral-700)",
+          }}
+        >
+          Policy Assistant
+        </span>
+      </div>
+      <nav style={{ display: "flex", alignItems: "center", gap: 20 }}>
+        <a href="#" onClick={(e) => { e.preventDefault(); onGoHome(); }} style={{ textDecoration: "none", fontSize: 14 }}>
+          Home
+        </a>
+        <a href="#" onClick={(e) => { e.preventDefault(); onGoChat(); }} style={{ textDecoration: "none", fontSize: 14 }}>
+          Assistant
+        </a>
+        <a
+          href="#"
+          onClick={(e) => { e.preventDefault(); onGoDash(); }}
+          style={{ textDecoration: "none", fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}
+        >
+          Dashboard
+          <DashboardIcon />
+        </a>
+      </nav>
+    </header>
+  );
+}
+
+========================================
+FILE: frontend/src/components/Footer.jsx
+========================================
+export default function Footer() {
+  return (
+    <footer
+      style={{
+        borderTop: "2px solid var(--color-divider)",
+        padding: "18px 32px",
+        display: "flex",
+        flexWrap: "wrap",
+        gap: 16,
+        justifyContent: "space-between",
+        fontSize: 12,
+        color: "var(--color-neutral-700)",
+      }}
+    >
+      <span>UNPOL Policy Assistant — internal mockup</span>
+      <span>Corpus 21 Aug 2026 · 2,410 documents</span>
+    </footer>
+  );
+}
+
+========================================
+FILE: frontend/src/components/HomeScreen.jsx
+========================================
+import { ArrowRightIcon, DashboardIcon } from "./icons.jsx";
+
+export default function HomeScreen({ onGoChat, onGoDash }) {
+  return (
+    <main data-screen-label="Home" style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+      <section style={{ padding: "56px 32px 40px", borderBottom: "2px solid var(--color-divider)", maxWidth: 1100 }}>
+        <div style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--color-accent-700)", marginBottom: 16 }}>
+          Internal · Secretariat staff &amp; managers
+        </div>
+        <h1 style={{ fontSize: "clamp(38px,6vw,72px)", margin: "0 0 20px", maxWidth: "16ch" }}>Every policy, answered.</h1>
+        <p style={{ fontSize: 17, maxWidth: "56ch", margin: 0, color: "var(--color-neutral-800)" }}>
+          Ask questions about staff regulations, travel entitlements, procurement rules and conduct standards —
+          answered from the current policy corpus, with the paragraph it came from.
+        </p>
+      </section>
+
+      <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", flex: 1 }}>
+        <div
+          style={{
+            padding: "40px 32px",
+            borderRight: "2px solid var(--color-divider)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 20,
+            minHeight: 340,
+          }}
+        >
+          <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-accent-700)" }}>
+            01 — Open access
+          </div>
+          <h2 style={{ fontSize: 34, margin: 0 }}>Ask the assistant</h2>
+          <p style={{ margin: 0, fontSize: 15, maxWidth: "40ch", color: "var(--color-neutral-800)" }}>
+            Natural-language questions against 2,410 indexed policy documents. Median answer in 3.4 seconds.
+          </p>
+          <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <span className="tag tag-neutral">Staff rules</span>
+              <span className="tag tag-neutral">Travel &amp; DSA</span>
+              <span className="tag tag-neutral">Procurement</span>
+            </div>
+            <button className="btn btn-primary" onClick={onGoChat} style={{ gap: 10 }}>
+              Start a conversation
+              <ArrowRightIcon />
+            </button>
+          </div>
+        </div>
+
+        <div style={{ padding: "40px 32px", display: "flex", flexDirection: "column", gap: 20, minHeight: 340, background: "var(--color-surface)" }}>
+          <div style={{ fontSize: 11, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-neutral-700)", display: "flex", alignItems: "center", gap: 8 }}>
+            <DashboardIcon />
+            02 — Password required
+          </div>
+          <h2 style={{ fontSize: 34, margin: 0 }}>Analytics dashboard</h2>
+          <p style={{ margin: 0, fontSize: 15, maxWidth: "40ch", color: "var(--color-neutral-800)" }}>
+            Volume, top categories and every out-of-scope question the assistant declined. Restricted to managers.
+          </p>
+          <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
+            <div style={{ display: "flex", gap: 28 }}>
+              <div>
+                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 28, lineHeight: 1 }}>18,432</div>
+                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--color-neutral-700)" }}>Questions</div>
+              </div>
+              <div>
+                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 28, lineHeight: 1, color: "var(--color-accent-700)" }}>1,146</div>
+                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--color-neutral-700)" }}>Out of scope</div>
+              </div>
+            </div>
+            <button className="btn btn-secondary" onClick={onGoDash} style={{ gap: 10 }}>
+              Unlock dashboard
+              <ArrowRightIcon />
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+========================================
+FILE: frontend/src/components/GateScreen.jsx
+========================================
+import { ArrowRightIcon } from "./icons.jsx";
+
+export default function GateScreen({ pw, pwErr, pwChecking, onPwChange, onSubmit, onGoHome }) {
+  return (
+    <main
+      data-screen-label="Dashboard password"
+      style={{ flex: 1, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))" }}
+    >
+      <section
+        style={{
+          padding: "56px 32px",
+          borderRight: "2px solid var(--color-divider)",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          gap: 20,
+        }}
+      >
+        <div style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--color-accent-700)" }}>
+          Restricted area
+        </div>
+        <h1 style={{ fontSize: "clamp(32px,4.5vw,52px)", margin: 0, maxWidth: "18ch" }}>Manager access only.</h1>
+        <p style={{ margin: 0, fontSize: 15, maxWidth: "44ch", color: "var(--color-neutral-800)" }}>
+          Dashboard metrics include verbatim employee questions. Access is logged against your index number.
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 380, marginTop: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 8, borderBottom: "1px solid var(--color-divider)" }}>
+            <span>Requested by</span>
+            <span style={{ color: "var(--color-neutral-700)" }}>m.okonjo@example.int</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, paddingBottom: 8, borderBottom: "1px solid var(--color-divider)" }}>
+            <span>Role</span>
+            <span style={{ color: "var(--color-neutral-700)" }}>Manager, P-4</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+            <span>Session</span>
+            <span style={{ color: "var(--color-neutral-700)" }}>Expires in 30 min</span>
+          </div>
+        </div>
+      </section>
+      <section style={{ padding: "56px 32px", background: "var(--color-surface)", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <form onSubmit={onSubmit} style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 16 }}>
+          <h2 style={{ fontSize: 22, margin: 0 }}>Enter dashboard password</h2>
+          <div className="field">
+            <label>Password</label>
+            <input className="input" type="password" placeholder="••••••••" value={pw} onChange={onPwChange} />
+          </div>
+          {pwErr && (
+            <div style={{ fontSize: 13, color: "var(--color-accent-700)", borderLeft: "2px solid var(--color-accent)", paddingLeft: 10 }}>
+              Incorrect password.
+            </div>
+          )}
+          <button className="btn btn-primary" type="submit" disabled={pwChecking} style={{ alignSelf: "flex-start", gap: 10 }}>
+            {pwChecking ? "Checking…" : "Unlock"}
+            <ArrowRightIcon />
+          </button>
+          <div className="hr" style={{ margin: "8px 0" }}></div>
+          <button className="btn btn-ghost" type="button" onClick={onGoHome} style={{ alignSelf: "flex-start" }}>
+            ← Back to home
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+========================================
+FILE: frontend/src/components/ChatScreen.jsx
+========================================
+import { PlusIcon } from "./icons.jsx";
+import { SUGGESTIONS } from "../answers.js";
+
+export default function ChatScreen({ messages, draft, onDraftChange, onSend, onSuggestionClick, onNewThread, atLimit, maxQuestions }) {
+  const noMessages = messages.length === 0;
+
+  return (
+    <main data-screen-label="Assistant" style={{ flex: 1, display: "flex", flexWrap: "wrap", alignItems: "stretch", minHeight: 0 }}>
+      <aside
+        style={{
+          width: 262,
+          flex: "none",
+          borderRight: "2px solid var(--color-divider)",
+          padding: "24px 20px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 24,
+        }}
+      >
+        <button className="btn btn-secondary btn-block" onClick={onNewThread} style={{ margin: 0, gap: 8 }}>
+          <PlusIcon />
+          New question
+        </button>
+      </aside>
+
+      <section style={{ flex: 1, minWidth: 320, display: "flex", flexDirection: "column" }}>
+        <div style={{ flex: 1, padding: "40px 32px", display: "flex", flexDirection: "column", gap: 28, maxWidth: 820, width: "100%" }}>
+          {noMessages && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+              <div>
+                <div style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--color-accent-700)", marginBottom: 14 }}>
+                  Policy assistant
+                </div>
+                <h1 style={{ fontSize: "clamp(30px,4vw,46px)", margin: 0, maxWidth: "22ch" }}>
+                  What do you need from the policy library?
+                </h1>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 2, background: "var(--color-divider)" }}>
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s.q}
+                    onClick={() => onSuggestionClick(s)}
+                    style={{
+                      textAlign: "left",
+                      background: "var(--color-bg)",
+                      border: 0,
+                      padding: 18,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                      cursor: "pointer",
+                      fontFamily: "var(--font-body)",
+                      color: "inherit",
+                      minHeight: 112,
+                    }}
+                  >
+                    <span style={{ fontSize: 10, letterSpacing: ".1em", textTransform: "uppercase", color: "var(--color-accent-700)" }}>
+                      {s.cat}
+                    </span>
+                    <span style={{ fontSize: 14, lineHeight: 1.4 }}>{s.q}</span>
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 13, color: "var(--color-neutral-700)", borderLeft: "2px solid var(--color-divider)", paddingLeft: 12, maxWidth: "52ch" }}>
+                Out of scope: personal advice, anything outside published policy, and non-policy requests. Those are
+                logged for the dashboard, not answered.
+              </div>
+            </div>
+          )}
+
+          {messages.map((m, i) => (
+            <div key={i}>
+              {m.isUser && (
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <div style={{ maxWidth: "80%", background: "var(--color-text)", color: "var(--color-bg)", padding: "12px 16px", fontSize: 14, lineHeight: 1.5 }}>
+                    {m.text}
+                  </div>
+                </div>
+              )}
+              {m.isBot && (
+                <div style={{ display: "flex", gap: 14, maxWidth: "92%" }}>
+                  <div
+                    style={{
+                      width: 26,
+                      height: 26,
+                      flex: "none",
+                      background: "var(--color-accent)",
+                      color: "var(--color-bg)",
+                      fontFamily: "var(--font-heading)",
+                      fontWeight: 800,
+                      fontSize: 11,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    UN
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    <div style={{ fontSize: 15, lineHeight: 1.6 }}>{m.text}</div>
+                    {(m.cite || (m.sources && m.sources.length > 0) || (m.relatedPolicies && m.relatedPolicies.length > 0)) && (
+                      <div style={{ fontSize: 12, color: "var(--color-neutral-700)", borderTop: "1px solid var(--color-divider)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+                        {/* Plain-text citation: the offline/canned fallback path has no real files to link to. */}
+                        {m.cite && !m.sources && <div>{m.cite}</div>}
+
+                        {m.sources && m.sources.length > 0 && (
+                          <div>
+                            <strong>Sources: </strong>
+                            {m.sources.map((s, i) => (
+                              <span key={s.number}>
+                                {i > 0 && "; "}
+                                [{s.number}]{" "}
+                                <a href={s.url} target="_blank" rel="noopener noreferrer">
+                                  {s.label}
+                                </a>
+                                {s.pages.length > 0 && (
+                                  <>
+                                    {" "}
+                                    Pg{" "}
+                                    {s.pages.map((p, pi) => (
+                                      <span key={p.page}>
+                                        {pi > 0 && ", "}
+                                        <a href={p.url} target="_blank" rel="noopener noreferrer">
+                                          {p.page}
+                                        </a>
+                                      </span>
+                                    ))}
+                                  </>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {m.relatedPolicies && m.relatedPolicies.length > 0 && (
+                          <div>
+                            <strong>Related policies: </strong>
+                            {m.relatedPolicies.map((r, i) => (
+                              <span key={r.label}>
+                                {i > 0 && ", "}
+                                <a href={r.url} target="_blank" rel="noopener noreferrer">
+                                  {r.label}
+                                </a>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div style={{ borderTop: "2px solid var(--color-divider)", padding: "16px 32px 24px", background: "var(--color-bg)", position: "sticky", bottom: 0 }}>
+          {atLimit ? (
+            <div style={{ fontSize: 13, color: "var(--color-neutral-800)", maxWidth: 820 }}>
+              You've reached the {maxQuestions}-question limit for this session. Start a new question to continue.
+            </div>
+          ) : (
+            <>
+              <form onSubmit={onSend} style={{ maxWidth: 820, display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <input
+                  className="input"
+                  placeholder="Ask about a rule, entitlement or procedure…"
+                  value={draft}
+                  onChange={onDraftChange}
+                  style={{ minHeight: 46, fontSize: 15 }}
+                />
+                <button className="btn btn-primary" type="submit" style={{ minHeight: 46, paddingInline: 20 }}>
+                  Send
+                </button>
+              </form>
+              <div style={{ fontSize: 11, color: "var(--color-neutral-700)", marginTop: 10, maxWidth: 820 }}>
+                Answers cite the source paragraph. Verify against the official issuance before acting.
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+========================================
+FILE: frontend/src/components/DashboardScreen.jsx
+========================================
+import { useEffect, useState } from "react";
+import { fetchDashboardSummary } from "../api.js";
+
+const CATEGORY_COLORS = [
+  "var(--color-accent)",
+  "var(--color-accent-600)",
+  "var(--color-neutral-700)",
+  "var(--color-neutral-600)",
+  "var(--color-neutral-500)",
+];
+
+export default function DashboardScreen({ onGoUnrelated }) {
+  const [summary, setSummary] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchDashboardSummary().then(setSummary).catch((e) => setError(e.message));
+  }, []);
+
+  return (
+    <main data-screen-label="Dashboard" style={{ flex: 1 }}>
+      <section
+        style={{
+          padding: "32px 32px 24px",
+          borderBottom: "2px solid var(--color-divider)",
+        }}
+      >
+        <div style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--color-accent-700)", marginBottom: 10 }}>
+          Analytics
+        </div>
+        <h1 style={{ fontSize: "clamp(28px,4vw,44px)", margin: 0 }}>Assistant usage</h1>
+      </section>
+
+      {error && (
+        <div style={{ padding: 32 }}>Couldn't load dashboard data: {error}</div>
+      )}
+
+      {!error && !summary && <div style={{ padding: 32 }}>Loading…</div>}
+
+      {summary && (() => {
+        const totalUncovered = summary.uncoveredCategories.reduce((sum, c) => sum + c.count, 0);
+        const uncoveredPct = summary.totalQuestions
+          ? ((totalUncovered / summary.totalQuestions) * 100).toFixed(1)
+          : "0.0";
+        const maxWeekly = Math.max(1, ...summary.weeklyVolume.map((w) => w.count));
+        const maxCategory = summary.topCategories.length ? summary.topCategories[0].count : 1;
+
+        return (
+          <div>
+            <section
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))",
+                gap: 2,
+                background: "var(--color-divider)",
+                borderBottom: "2px solid var(--color-divider)",
+              }}
+            >
+              <div style={{ background: "var(--color-bg)", padding: 24 }}>
+                <div style={{ fontSize: 11, letterSpacing: ".09em", textTransform: "uppercase", color: "var(--color-neutral-700)" }}>
+                  Questions asked
+                </div>
+                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 44, lineHeight: 1.05, margin: "10px 0 6px" }}>
+                  {summary.totalQuestions.toLocaleString()}
+                </div>
+              </div>
+              <div style={{ background: "var(--color-accent)", color: "var(--color-bg)", padding: 24 }}>
+                <div style={{ fontSize: 11, letterSpacing: ".09em", textTransform: "uppercase", opacity: 0.85 }}>
+                  Unrelated / out of scope
+                </div>
+                <div style={{ fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 44, lineHeight: 1.05, margin: "10px 0 6px" }}>
+                  {totalUncovered.toLocaleString()}
+                </div>
+                <div style={{ fontSize: 12, opacity: 0.9 }}>{uncoveredPct}% of all questions</div>
+              </div>
+            </section>
+
+            <section
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit,minmax(360px,1fr))",
+                gap: 2,
+                background: "var(--color-divider)",
+                borderBottom: "2px solid var(--color-divider)",
+              }}
+            >
+              <div style={{ background: "var(--color-bg)", padding: "28px 24px" }}>
+                <h3 style={{ fontSize: 18, margin: "0 0 4px" }}>Volume by week</h3>
+                <p style={{ fontSize: 12, color: "var(--color-neutral-700)", margin: "0 0 24px" }}>
+                  Questions per week, last {summary.weeklyVolume.length} weeks
+                </p>
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 180, borderBottom: "2px solid var(--color-divider)" }}>
+                  {summary.weeklyVolume.map((w, i) => (
+                    <div
+                      key={w.week}
+                      title={`${w.week}: ${w.count}`}
+                      style={{
+                        flex: 1,
+                        height: `${(w.count / maxWeekly) * 100}%`,
+                        minHeight: w.count > 0 ? 2 : 0,
+                        background: i === summary.weeklyVolume.length - 1 ? "var(--color-accent)" : "var(--color-neutral-400)",
+                      }}
+                    />
+                  ))}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--color-neutral-700)", marginTop: 8 }}>
+                  <span>{summary.weeklyVolume[0]?.week}</span>
+                  <span>{summary.weeklyVolume[Math.floor(summary.weeklyVolume.length / 2)]?.week}</span>
+                  <span>{summary.weeklyVolume[summary.weeklyVolume.length - 1]?.week}</span>
+                </div>
+              </div>
+              <div style={{ background: "var(--color-bg)", padding: "28px 24px" }}>
+                <h3 style={{ fontSize: 18, margin: "0 0 4px" }}>Top 5 categories</h3>
+                <p style={{ fontSize: 12, color: "var(--color-neutral-700)", margin: "0 0 24px" }}>Share of all answered questions</p>
+                {summary.topCategories.length === 0 && <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>No questions logged yet.</div>}
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  {summary.topCategories.map((c, i) => (
+                    <div key={c.category}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 6 }}>
+                        <span>{c.category}</span>
+                        <span style={{ fontFamily: "var(--font-heading)", fontWeight: 800 }}>{c.count}</span>
+                      </div>
+                      <div style={{ height: 12, background: "var(--color-neutral-200)" }}>
+                        <div style={{ height: 12, width: `${(c.count / maxCategory) * 100}%`, background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section style={{ padding: "28px 24px" }}>
+              <h3 style={{ fontSize: 18, margin: "0 0 4px" }}>Unrelated questions</h3>
+              <p style={{ fontSize: 12, color: "var(--color-neutral-700)", margin: "0 0 20px" }}>
+                Declined as outside the policy corpus — {totalUncovered.toLocaleString()} in total
+              </p>
+              {summary.uncoveredCategories.length === 0 ? (
+                <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>
+                  Nothing yet — every question so far was answerable from the ingested documents.
+                </div>
+              ) : (
+                <>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Category</th>
+                        <th>Times asked</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.uncoveredCategories.slice(0, 5).map((c) => (
+                        <tr key={c.category}>
+                          <td>{c.category}</td>
+                          <td>{c.count}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <button className="btn btn-ghost" onClick={onGoUnrelated} style={{ marginTop: 16 }}>
+                    View all {totalUncovered.toLocaleString()} →
+                  </button>
+                </>
+              )}
+            </section>
+          </div>
+        );
+      })()}
+    </main>
+  );
+}
+
+========================================
+FILE: frontend/src/components/UnrelatedScreen.jsx
+========================================
+import { useEffect, useState } from "react";
+import { fetchDashboardSummary, fetchUncoveredQuestions } from "../api.js";
+
+export default function UnrelatedScreen({ onGoDash }) {
+  const [categories, setCategories] = useState(null);
+  const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [questions, setQuestions] = useState(null);
+
+  useEffect(() => {
+    fetchDashboardSummary()
+      .then((s) => setCategories(s.uncoveredCategories))
+      .catch((e) => setError(e.message));
+  }, []);
+
+  const selectCategory = (category) => {
+    setSelected(category);
+    setQuestions(null);
+    fetchUncoveredQuestions(category)
+      .then(setQuestions)
+      .catch((e) => setError(e.message));
+  };
+
+  const total = categories ? categories.reduce((sum, c) => sum + c.count, 0) : 0;
+
+  return (
+    <main data-screen-label="Unrelated questions" style={{ flex: 1 }}>
+      <section style={{ padding: 32, borderBottom: "2px solid var(--color-divider)" }}>
+        <button className="btn btn-ghost" onClick={onGoDash} style={{ marginBottom: 14 }}>
+          ← Dashboard
+        </button>
+        <h1 style={{ fontSize: "clamp(28px,4vw,42px)", margin: "0 0 12px" }}>Unrelated questions</h1>
+        <p style={{ margin: 0, maxWidth: "56ch", fontSize: 15, color: "var(--color-neutral-800)" }}>
+          Questions the assistant couldn't answer from the ingested policy documents, grouped by topic category. Pick
+          a category to see the actual questions asked.
+        </p>
+      </section>
+
+      {error && <div style={{ padding: 32 }}>Couldn't load data: {error}</div>}
+
+      {!error && !categories && <div style={{ padding: 32 }}>Loading…</div>}
+
+      {categories && categories.length === 0 && (
+        <div style={{ padding: 32, fontSize: 13, color: "var(--color-neutral-700)" }}>
+          Nothing yet — every question so far was answerable from the ingested documents.
+        </div>
+      )}
+
+      {categories && categories.length > 0 && (
+        <section style={{ padding: "24px 32px 48px", display: "flex", gap: 32, flexWrap: "wrap" }}>
+          <div style={{ flex: "1 1 320px" }}>
+            <div style={{ fontSize: 12, color: "var(--color-neutral-700)", marginBottom: 12 }}>
+              {total.toLocaleString()} uncovered questions across {categories.length} categories
+            </div>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Times asked</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((c) => (
+                  <tr
+                    key={c.category}
+                    onClick={() => selectCategory(c.category)}
+                    style={{ cursor: "pointer", background: selected === c.category ? "var(--color-surface)" : undefined }}
+                  >
+                    <td>{c.category}</td>
+                    <td>{c.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ flex: "1 1 360px" }}>
+            {!selected && (
+              <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>
+                Select a category to see the questions asked.
+              </div>
+            )}
+            {selected && (
+              <>
+                <h3 style={{ fontSize: 16, margin: "0 0 14px" }}>{selected}</h3>
+                {questions === null && <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>Loading…</div>}
+                {questions && questions.length === 0 && (
+                  <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>No questions found.</div>
+                )}
+                {questions && questions.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+                    {questions.map((q, i) => (
+                      <li key={i} style={{ fontSize: 14, lineHeight: 1.5 }}>
+                        {q}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

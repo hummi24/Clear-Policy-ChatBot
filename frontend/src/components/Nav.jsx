@@ -7,7 +7,7 @@ export default function Nav({ onGoHome, onGoChat, onGoDash }) {
       style={{ position: "sticky", top: 0, zIndex: 5, background: "var(--color-bg)", flexWrap: "wrap", rowGap: 8 }}
     >
       <div className="nav-brand" style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-        UNPOL
+        CLARA
         <span
           style={{
             fontSize: 11,

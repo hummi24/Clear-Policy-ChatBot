@@ -124,21 +124,25 @@ def doc_url(source: str, page: int | None = None) -> str:
 def build_citation(used_sources: list[dict], related_policies: list[str]) -> tuple[list[SourceCitation], list[RelatedPolicy]]:
     sources = []
     if used_sources:
+        # Each entry already carries the citation "number" retrieval.py's
+        # answer_generator_node showed the LLM inline (see its docstring) -
+        # reuse it here instead of re-enumerating, so "[2]" in the answer
+        # text and "[2]" in this list always refer to the same document.
         pages_by_source: dict[str, list[int]] = {}
-        order = []
+        number_by_source: dict[str, int] = {}
         for entry in used_sources:
             source = entry["source"]
+            number_by_source[source] = entry["number"]
             if source not in pages_by_source:
                 pages_by_source[source] = []
-                order.append(source)
             page = entry.get("page", -1)
             if page is not None and page >= 0 and page not in pages_by_source[source]:
                 pages_by_source[source].append(page)
 
-        for i, source in enumerate(order, start=1):
+        for source in sorted(pages_by_source, key=lambda s: number_by_source[s]):
             pages = pages_by_source[source]
             sources.append(SourceCitation(
-                number=i,
+                number=number_by_source[source],
                 label=source,
                 url=doc_url(source),
                 pages=[PageLink(page=p, url=doc_url(source, p)) for p in pages],

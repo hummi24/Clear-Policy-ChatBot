@@ -2,11 +2,6 @@
 // vite.config.js. If the backend is unreachable or errors out, askQuestion
 // falls back to the supplied canned answer so the chat UI still works.
 
-// A real pipeline run (query planner -> retrieval -> grading -> answer
-// generation, with up to 2 retries) can take well over the old 3s mock
-// timeout, so this is generous.
-const CHAT_TIMEOUT_MS = 45000;
-
 export async function fetchConfig() {
   const res = await fetch("/api/config");
   if (!res.ok) throw new Error(`backend responded ${res.status}`);
@@ -19,17 +14,19 @@ export async function fetchCorpusInfo() {
   return res.json();
 }
 
+// No client-side timeout: a real pipeline run (query planner -> retrieval ->
+// grading, with up to 2 retries -> answer generation) can legitimately take
+// well over a minute, and there's no fixed upper bound worth guessing at.
+// fetch() with no AbortController simply waits for the backend to respond -
+// the catch below only fires on an actual failure (backend unreachable,
+// connection dropped, non-2xx status), never on "took too long."
 export async function askQuestion(question, history, fallbackAnswer) {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: question, history }),
-      signal: controller.signal,
     });
-    clearTimeout(timeout);
     if (!res.ok) throw new Error(`backend responded ${res.status}`);
     const data = await res.json();
     return { text: data.answer, sources: data.sources, relatedPolicies: data.relatedPolicies };

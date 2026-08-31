@@ -45,6 +45,7 @@ def main() -> None:
     cited_sources = sorted({entry["source"] for entry in result["used_sources"]})
 
     print(f"Question: {QUESTION}\n")
+    print(f"Answer text:\n{result['llm_answer']}\n")
     print(f"Cited documents ({len(cited_sources)}):")
     for source in cited_sources:
         print(f"  - {source}")

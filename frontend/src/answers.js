@@ -24,7 +24,7 @@ export const OUTSIDE_ACTIVITY_ANSWER = {
 
 export const SUGGESTIONS = [
   { cat: "Leave", q: "How often can I take home leave travel?", answer: CANNED[0] },
-  { cat: "Travel", q: "What DSA rate applies to a mission in Nairobi?", answer: CANNED[1] },
+  { cat: "Travel", q: "How is the DSA rate determined for an official mission?", answer: CANNED[1] },
   { cat: "Procurement", q: "When is a vendor sanction check required?", answer: CANNED[2] },
   { cat: "Conduct", q: "Do I need approval for an outside activity?", answer: OUTSIDE_ACTIVITY_ANSWER },
 ];

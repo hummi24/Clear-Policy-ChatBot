@@ -92,16 +92,23 @@ def source_citation_html(number: int, source: str, pages: list[int]) -> str:
 def format_citations_html(used_sources: list[dict], related_policies: list[str]) -> str:
     parts = []
     if used_sources:
+        # Each entry already carries the citation "number" retrieval.py's
+        # answer_generator_node showed the LLM inline (see its docstring) -
+        # reuse it here instead of re-enumerating, so "[2]" in the answer
+        # text and "[2]" here always refer to the same document.
         pages_by_source: dict[str, list[int]] = {}
+        number_by_source: dict[str, int] = {}
         for entry in used_sources:
+            source = entry["source"]
+            number_by_source[source] = entry["number"]
             page = entry.get("page", -1)
-            page_list = pages_by_source.setdefault(entry["source"], [])
+            page_list = pages_by_source.setdefault(source, [])
             if page is not None and page >= 0 and page not in page_list:
                 page_list.append(page)
 
         items = "".join(
-            f"<li>{source_citation_html(i, source, pages)}</li>"
-            for i, (source, pages) in enumerate(pages_by_source.items(), start=1)
+            f"<li>{source_citation_html(number_by_source[source], source, pages)}</li>"
+            for source, pages in sorted(pages_by_source.items(), key=lambda pair: number_by_source[pair[0]])
         )
         parts.append(f"<p><strong>Sources:</strong></p><ul>{items}</ul>")
 

@@ -3,3 +3,19 @@
 body { margin: 0; }
 a { color: var(--color-accent); }
 a:hover { color: var(--color-accent-700); }
+
+/* Chat "thinking" indicator (ChatScreen.jsx) - a real pipeline run can take
+   well over a minute (query planner -> retrieval -> grading, with retries
+   -> answer generation), so this is the only feedback shown while waiting. */
+@keyframes typing-dot {
+  0%, 80%, 100% { opacity: .25; }
+  40% { opacity: 1; }
+}
+.typing-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: typing-dot 1.2s infinite ease-in-out;
+}

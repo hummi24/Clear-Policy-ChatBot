@@ -1,7 +1,21 @@
+import ReactMarkdown from "react-markdown";
 import { PlusIcon } from "./icons.jsx";
 import { SUGGESTIONS } from "../answers.js";
 
-export default function ChatScreen({ messages, draft, onDraftChange, onSend, onSuggestionClick, onNewThread, atLimit, maxQuestions }) {
+// Bot answers come back as Markdown (the backend LLM writes **bold**, "*"
+// bullets, etc.) - render them for real instead of showing raw asterisks.
+// Only a few block-level elements are overridden, just to keep spacing
+// compact and consistent with the rest of this chat bubble's inline styles
+// (ReactMarkdown's default elements carry the browser's usual paragraph/list
+// margins, which look too loose here).
+const MARKDOWN_COMPONENTS = {
+  p: ({ children }) => <p style={{ margin: "0 0 10px" }}>{children}</p>,
+  ul: ({ children }) => <ul style={{ margin: "0 0 10px", paddingLeft: 20 }}>{children}</ul>,
+  ol: ({ children }) => <ol style={{ margin: "0 0 10px", paddingLeft: 20 }}>{children}</ol>,
+  li: ({ children }) => <li style={{ margin: "0 0 4px" }}>{children}</li>,
+};
+
+export default function ChatScreen({ messages, draft, onDraftChange, onSend, onSuggestionClick, onNewThread, atLimit, maxQuestions, isLoading }) {
   const noMessages = messages.length === 0;
 
   return (
@@ -100,7 +114,9 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
                     UN
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    <div style={{ fontSize: 15, lineHeight: 1.6 }}>{m.text}</div>
+                    <div style={{ fontSize: 15, lineHeight: 1.6 }}>
+                      <ReactMarkdown components={MARKDOWN_COMPONENTS}>{m.text}</ReactMarkdown>
+                    </div>
                     {(m.cite || (m.sources && m.sources.length > 0) || (m.relatedPolicies && m.relatedPolicies.length > 0)) && (
                       <div style={{ fontSize: 12, color: "var(--color-neutral-700)", borderTop: "1px solid var(--color-divider)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
                         {/* Plain-text citation: the offline/canned fallback path has no real files to link to. */}
@@ -155,6 +171,33 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
               )}
             </div>
           ))}
+
+          {isLoading && (
+            <div style={{ display: "flex", gap: 14, maxWidth: "92%" }}>
+              <div
+                style={{
+                  width: 26,
+                  height: 26,
+                  flex: "none",
+                  background: "var(--color-accent)",
+                  color: "var(--color-bg)",
+                  fontFamily: "var(--font-heading)",
+                  fontWeight: 800,
+                  fontSize: 11,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                UN
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--color-neutral-700)" }}>
+                <span className="typing-dot" style={{ animationDelay: "0s" }} />
+                <span className="typing-dot" style={{ animationDelay: "0.2s" }} />
+                <span className="typing-dot" style={{ animationDelay: "0.4s" }} />
+              </div>
+            </div>
+          )}
         </div>
 
         <div style={{ borderTop: "2px solid var(--color-divider)", padding: "16px 32px 24px", background: "var(--color-bg)", position: "sticky", bottom: 0 }}>
@@ -167,12 +210,13 @@ export default function ChatScreen({ messages, draft, onDraftChange, onSend, onS
               <form onSubmit={onSend} style={{ maxWidth: 820, display: "flex", gap: 10, alignItems: "flex-start" }}>
                 <input
                   className="input"
-                  placeholder="Ask about a rule, entitlement or procedure…"
+                  placeholder={isLoading ? "Waiting for a response…" : "Ask about a rule, entitlement or procedure…"}
                   value={draft}
                   onChange={onDraftChange}
+                  disabled={isLoading}
                   style={{ minHeight: 46, fontSize: 15 }}
                 />
-                <button className="btn btn-primary" type="submit" style={{ minHeight: 46, paddingInline: 20 }}>
+                <button className="btn btn-primary" type="submit" disabled={isLoading} style={{ minHeight: 46, paddingInline: 20 }}>
                   Send
                 </button>
               </form>

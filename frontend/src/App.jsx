@@ -20,6 +20,7 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState([]);
   const [turn, setTurn] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
   // MAX_QUESTIONS_PER_SESSION in retrieval.py - fetched so this can't drift
   // from the backend's actual cap. Falls back to that same default if the
   // backend isn't reachable yet.
@@ -67,17 +68,22 @@ export default function App() {
   const atLimit = turn >= maxQuestions;
 
   const ask = async (q, given) => {
-    if (atLimit) return;
+    if (atLimit || isLoading) return;
     const fallback = given || CANNED[turn % CANNED.length];
     const history = messages.map((m) => ({ role: m.isUser ? "user" : "assistant", content: m.text }));
     setTurn((t) => t + 1);
     setDraft("");
     setMessages((m) => [...m, { isUser: true, isBot: false, text: q }]);
-    const reply = await askQuestion(q, history, fallback);
-    setMessages((m) => [
-      ...m,
-      { isUser: false, isBot: true, text: reply.text, cite: reply.cite, sources: reply.sources, relatedPolicies: reply.relatedPolicies },
-    ]);
+    setIsLoading(true);
+    try {
+      const reply = await askQuestion(q, history, fallback);
+      setMessages((m) => [
+        ...m,
+        { isUser: false, isBot: true, text: reply.text, cite: reply.cite, sources: reply.sources, relatedPolicies: reply.relatedPolicies },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const send = (e) => {
@@ -123,6 +129,7 @@ export default function App() {
           onNewThread={newThread}
           atLimit={atLimit}
           maxQuestions={maxQuestions}
+          isLoading={isLoading}
         />
       )}
 
