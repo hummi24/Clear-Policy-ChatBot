@@ -23,7 +23,7 @@ from pydantic import BaseModel
 
 import db
 from categorize import categorize_question
-from retrieval import BASE_DIR, MAX_QUESTIONS_PER_SESSION, build_graph, trim_history
+from retrieval import BASE_DIR, MAX_QUESTIONS_PER_SESSION, OUT_OF_SCOPE_MESSAGE, build_graph, trim_history
 
 load_dotenv()
 
@@ -163,7 +163,15 @@ def build_citation(used_sources: list[dict], related_policies: list[str]) -> tup
 # the chat response already sent to the user.
 def log_qa_safely(query: str, answer: str) -> None:
     try:
-        category, covered = categorize_question(query, answer, db.distinct_categories())
+        # The out-of-scope path always returns this exact fixed string (see
+        # retrieval.py's out_of_scope_response_node) - checking for it
+        # directly is a reliable "was this covered?" signal, unlike asking
+        # categorize.py's LLM to judge it, which has misjudged this same
+        # fixed text as "covered" before. Skips that LLM call entirely too.
+        if answer == OUT_OF_SCOPE_MESSAGE:
+            category, covered = "Out of Scope", False
+        else:
+            category, covered = categorize_question(query, answer, db.distinct_categories())
         db.log_qa(query, answer, covered, category)
     except Exception as e:
         print(f"Failed to log Q&A to dashboard: {e}", file=sys.stderr)

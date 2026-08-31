@@ -371,14 +371,20 @@ def route_after_retrieval(state: ChatState) -> str:
 # Returns a fixed, honest answer instead of letting the LLM improvise from
 # irrelevant chunks - no LLM call happens on this path.
 
+# A module-level constant (not just a local in the node below) so gui.py and
+# server.py can compare an answer against it exactly - since this message is
+# always identical, whether a logged answer equals it is a reliable,
+# deterministic "was this out of scope?" check, unlike asking categorize.py's
+# LLM to judge it (which has misjudged this exact fixed text as "covered").
+OUT_OF_SCOPE_MESSAGE = (
+    "This question does not appear to be covered by the ingested "
+    "UN policy documents, so no answer was generated."
+)
+
 def out_of_scope_response_node(state: ChatState) -> dict:
-    message = (
-        "This question does not appear to be covered by the ingested "
-        "UN policy documents, so no answer was generated."
-    )
     # Sets llm_answer too (not just final_answer) so gui.py - which displays
     # llm_answer - shows this message instead of a blank bubble.
-    return {"llm_answer": message, "final_answer": message}
+    return {"llm_answer": OUT_OF_SCOPE_MESSAGE, "final_answer": OUT_OF_SCOPE_MESSAGE}
 
 
 # --- 3d. Node: Retrieval Grader -------------------------------------------------
@@ -515,6 +521,14 @@ answer concise.
 # a citation worth keeping.
 INLINE_CITATION_PATTERN = re.compile(r"\s*【[^】]*】")
 
+# The model sometimes cites the same source twice in a row for one clause,
+# e.g. "...retention or disposal [2][2][3]." - each number is still only
+# counted once via CITATION_NUMBER_PATTERN below regardless, but a repeated
+# marker in the displayed text is just visual noise. Collapses "[2][2]" ->
+# "[2]" (backreference \1 requires the *same* number repeated back-to-back;
+# "[2][3]" is left alone since those are two different, both-real citations).
+DUPLICATE_CITATION_PATTERN = re.compile(r"(\[\d+\])(?:\s*\1)+")
+
 CITATION_NUMBER_PATTERN = re.compile(r"\[(\d+)\]")
 
 def answer_generator_node(state: ChatState) -> dict:
@@ -543,6 +557,7 @@ def answer_generator_node(state: ChatState) -> dict:
 
     response = get_llm().invoke(messages)
     answer = INLINE_CITATION_PATTERN.sub("", response.content)
+    answer = DUPLICATE_CITATION_PATTERN.sub(r"\1", answer)
 
     # The citation numbers ARE the used-sources signal now - no separate
     # "USED_EXCERPTS: ..." line to parse. Scan the answer text itself for the
