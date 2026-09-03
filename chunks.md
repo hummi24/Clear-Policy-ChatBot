@@ -28,19 +28,19 @@ The  Secretary-General,  for  the  purpose  of  ensuring  that  the  Organizatio
 Section 1 Scope
 - 1.1 This bulletin shall apply to all staff members participating in the procurement process.
 - 1.2 For  the  purpose  of  this  bulletin  'participating  in  the  procurement  process' shall mean personal, significant and substantive involvement in any of the following activities:
-- (a) Drafting, reviewing or approving specifications or statements of work;
-- (b) Preparing or developing solicitations;
-- (c) Identifying potential contractors or vendors;
-- (d) Managing  the  contractor  or  vendor  database  or  the  registration  of  new contractors or vendors;
-- (e) Evaluating bids or proposals or selecting a source;
-- (f) Negotiating price or terms and conditions of the contract;
-- (g) Reviewing and approving the award of the contract;
-- (h) Signing the contract;
-- (i) Certifying, approving and making payments under the contract;
-- (j) Managing the contract;
-- (k) Reviewing contractor or vendor performance;
-- (l) Handling contractor's or vendor's protests or disputes;
-- (m) Auditing the procurement process.
+3. (a) Drafting, reviewing or approving specifications or statements of work;
+4. (b) Preparing or developing solicitations;
+5. (c) Identifying potential contractors or vendors;
+6. (d) Managing  the  contractor  or  vendor  database  or  the  registration  of  new contractors or vendors;
+7. (e) Evaluating bids or proposals or selecting a source;
+8. (f) Negotiating price or terms and conditions of the contract;
+9. (g) Reviewing and approving the award of the contract;
+10. (h) Signing the contract;
+11. (i) Certifying, approving and making payments under the contract;
+12. (j) Managing the contract;
+13. (k) Reviewing contractor or vendor performance;
+14. (l) Handling contractor's or vendor's protests or disputes;
+15. (m) Auditing the procurement process.
 ST/SGB/2006/15
 2
 
@@ -138,10 +138,10 @@ The purpose of the present administrative instruction is to provide a legal and 
 
 Section 2 Definitions
 - 2.1 For the purposes of present administrative instruction, the following definitions apply:
-- (a) United Nations website : a public website authorized and published by an author entity of the Secretariat for public information and communications purposes, that is published under the Internet domain name 'un.org' or any of its subdomains, or  under  any  other Internet domain name obtained or utilized by the author entity. Public means that the website can be accessed by the general public;
-- (b) Content :  any  material,  whether  text,  photograph,  graphic,  map,  video, audio or any other format that will be accessible via a United Nations website to any user of the website, or any material with which any user can interact  on the United Nations website;
-- (c) United  Nations  website  publishing :  the  provision  of  content  on  United Nations websites;
-- (d) Author  entity :  any  Secretariat  department  or  office,  including  an  office away from Headquarters; the secretariat of a regional commission; a special political or peacekeeping mission; the office of a resident coordinator; or any other unit of the Secretariat tasked with programmed activities that produces and publishes content on a United Nations website;
+2. (a) United Nations website : a public website authorized and published by an author entity of the Secretariat for public information and communications purposes, that is published under the Internet domain name 'un.org' or any of its subdomains, or  under  any  other Internet domain name obtained or utilized by the author entity. Public means that the website can be accessed by the general public;
+3. (b) Content :  any  material,  whether  text,  photograph,  graphic,  map,  video, audio or any other format that will be accessible via a United Nations website to any user of the website, or any material with which any user can interact  on the United Nations website;
+4. (c) United  Nations  website  publishing :  the  provision  of  content  on  United Nations websites;
+5. (d) Author  entity :  any  Secretariat  department  or  office,  including  an  office away from Headquarters; the secretariat of a regional commission; a special political or peacekeeping mission; the office of a resident coordinator; or any other unit of the Secretariat tasked with programmed activities that produces and publishes content on a United Nations website;
 
 ---
 
@@ -151,7 +151,7 @@ Section 2 Definitions
 - **Headings:** Section 2 Definitions
 
 Section 2 Definitions
-- (e) Website and applications registry : a central registry, available at https://uniteapps.un.org,  that  lists  all  United  Nations  applications  and  websites,
+6. (e) Website and applications registry : a central registry, available at https://uniteapps.un.org,  that  lists  all  United  Nations  applications  and  websites,
 ST/AI/2022/2
 - including their details, names of focal points and compliance status with established standards.  The  Office  of  Information  and  Communications  Technology  is  the custodian of the application and website registry;
 (f) Website portfolio : a portfolio that contains the details of all United Nations websites; names of focal points, including those with access and posting rights; and compliance status with regard to established standards for branding, multilingualism, accessibility, 1 analytics  tracking,  domain  usage  and  the  long-term  preservation  of content. The Department of Global Communications is the custodian of the website portfolio.
@@ -675,7 +675,7 @@ Section 4 Activities related to the United Nations
 Section 4 Activities related to the United Nations
 'The  views  expressed  herein  are  those  of  the  author(s)  and  do  not necessarily reflect the views of the United Nations.'
 - 4.4 Special  leave  may  be  granted  under  staff  rules  105.2,  205.3  or  305.2,  as applicable, for the conduct of an outside activity approved under this section. While on  special  leave,  staff  members  remain  subject  to  the  provisions  of  the  present
-- instruction. 4.5 In  addition  to  their  United  Nations  emoluments,  staff  members  authorized  to perform  an  outside  activity  approved  under  this  section  may  only  accept  from sources external to the United Nations accommodation, travel costs and subsistence allowance generally in line with those payable by the United Nations, in accordance
+2. instruction. 4.5 In  addition  to  their  United  Nations  emoluments,  staff  members  authorized  to perform  an  outside  activity  approved  under  this  section  may  only  accept  from sources external to the United Nations accommodation, travel costs and subsistence allowance generally in line with those payable by the United Nations, in accordance
 - with staff rules 101.2 (s), 201.2 (s) and 301.3 (s). A subsistence allowance that may otherwise  have  been  paid  by  the  Organization  shall  be  reduced  accordingly.  Staff members may not accept any additional fee, remuneration or honorarium, except for royalty  or  related  payments  for  published  material  where  such  payment  is  allowed under local laws.
 
 ---
@@ -863,7 +863,7 @@ OIOS is the main entity typically responsible for conducting investigations of h
 
 Contents
 
-I.,  = Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .. I., Page = 4. II.,  = Purpose. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .. II., Page = 4. III.,  = Definitions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .. III., Page = 5. IV.,  = Scope . . . . . . . . . . . . . . .
+I.,  = Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .. I., Page = 4. II.,  = Purpose . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .. II., Page = 4. III.,  = Definitions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .. III., Page = 5. IV.,  = Scope . . . . . . . . . . . . . . .
 
 ---
 
@@ -2403,7 +2403,7 @@ Section 1 Definitions
 
 Financial disclosure statement
 - 2.1 The  following  staff  members  have  an  obligation  to  file  an  annual  financial disclosure statement: (a) All staff members at the D-1 or L-6 level and above; (b) All  staff  members  who  are  procurement  officers,  or  whose  principal occupational  duties  are  the  procurement  of  goods  and  services  for  the  United Nations;
-- (c) All  staff  members  whose  principal  occupational  duties  relate  to  the investment  of  the  assets  of  the  United  Nations,  the  United  Nations  Joint  Staff Pension  Fund  or  of  any  accounts  for  which  the  United  Nations  has  fiduciary  or custodial responsibility;
+2. (c) All  staff  members  whose  principal  occupational  duties  relate  to  the investment  of  the  assets  of  the  United  Nations,  the  United  Nations  Joint  Staff Pension  Fund  or  of  any  accounts  for  which  the  United  Nations  has  fiduciary  or custodial responsibility;
 06-30895 (E)    130406
 ST/SGB/2006/6
 2
@@ -2918,7 +2918,7 @@ OHR/PG/2025/4/Rev.3 Version 4.0 07 July 2026
 
 Table of Contents
 
-I. Introduction....................................................................................................................................5, 1 = . II.
+I. Introduction ...................................................................................................................................., 1 = 5. II. Scope
 
 ---
 
@@ -2929,7 +2929,7 @@ I. Introduction.................................................................
 
 Table of Contents
 
- Scope.............................................................................................................................................6, 1 = . III. Purpose
+ ............................................................................................................................................., 1 = 6. III. Purpose
 
 ---
 
@@ -2940,7 +2940,7 @@ Table of Contents
 
 Table of Contents
 
- ........................................................................................................................................6, 1 = . IV. Roles, responsibilities and support structure............................................................................7, 1 = . V. Staff
+ ........................................................................................................................................, 1 = 6. IV. Roles, responsibilities and support structure ............................................................................, 1 = 7. V. Staff
 
 ---
 
@@ -2951,7 +2951,7 @@ Table of Contents
 
 Table of Contents
 
- communication....................................................................................................................8, 1 = . VI. Support for career transitioning .................................................................................................9, 1 = . VII. Staff Wellbeing support during organizational
+ communication...................................................................................................................., 1 = 8. VI. Support for career transitioning ................................................................................................., 1 = 9. VII. Staff Wellbeing support during organizational change
 
 ---
 
@@ -2962,7 +2962,7 @@ Table of Contents
 
 Table of Contents
 
- change.........................................................13, 1 = . VIII. Renewal of fixed-term and temporary appointments...........................................................14, 1 = . IX. Special
+ ........................................................., 1 = 13. VIII. Renewal of fixed-term and temporary appointments ..........................................................., 1 = 14. IX. Special Measures
 
 ---
 
@@ -2973,7 +2973,7 @@ Table of Contents
 
 Table of Contents
 
- Measures......................................................................................................................16, 1 = . a) Special measure 1: Early Separation Programmes .............................................................19, 1 = . b) Special measure 2 - UN 80 only: In case of redeployment of posts subject to international recruitment to another duty station in another country - Consideration of special constraints for the relocation of internationally recruited staff members and their eligible family members, 1 = . / Remote
+ ......................................................................................................................, 1 = 16. a) Special measure 1: Early Separation Programmes ............................................................., 1 = 19. b) Special measure 2 - UN 80 only: In case of redeployment of posts subject to international recruitment to another duty station in another country - Consideration of special constraints for the relocation of internationally recruited staff members and their eligible family members, 1 = . / Remote onboarding
 
 ---
 
@@ -2984,7 +2984,7 @@ Table of Contents
 
 Table of Contents
 
- onboarding......................................................................................................................20, 1 = . c) Special measure 3 - UN80 only: In case of abolition and re-establishment of posts subject to local recruitment to another duty station in another country - Transitional measures for locally recruited staff
+ ......................................................................................................................, 1 = 20. c) Special measure 3 - UN80 only: In case of abolition and re-establishment of posts subject to local recruitment to another duty station in another country - Transitional measures for locally recruited staff members
 
 ---
 
@@ -2995,7 +2995,7 @@ Table of Contents
 
 Table of Contents
 
- members.....................................................................................................22, 1 = . d) Special measure 4: Flexible working arrangements................................................................24, 1 = . e) Special measure 5: Part-time
+ ....................................................................................................., 1 = 22. d) Special measure 4: Flexible working arrangements ................................................................, 1 = 24. e) Special measure 5: Part-time
 
 ---
 
@@ -3006,7 +3006,7 @@ Table of Contents
 
 Table of Contents
 
- employment...............................................................................26, 1 = . f) Special measure 6: Special leave without pay (SLWOP)..........................................................28, 1 = . X. Administration of home leave travel requests .........................................................................31, 1 = . XI. Impact of separation on
+ employment..............................................................................., 1 = 26. f) Special measure 6: Special leave without pay (SLWOP) .........................................................., 1 = 28. X. Administration of home leave travel requests ........................................................................., 1 = 31. XI. Impact of separation on
 
 ---
 
@@ -3017,7 +3017,7 @@ Table of Contents
 
 Table of Contents
 
- social security benefits....................................................................32, 1 = . XII. Abolition of posts and reduction of staff - UN80 only: implementation of managerial measures to minimize the impact of the downsizing or restructuring exercise prior to potential activation of the downsizing policy ...............................................................................34, 1 = . ANNEX A: Learning resources
+ social security benefits ...................................................................., 1 = 32. XII. Abolition of posts and reduction of staff - UN80 only: implementation of managerial measures to minimize the impact of the downsizing or restructuring exercise prior to potential activation of the downsizing policy ..............................................................................., 1 = 34. ANNEX A: Learning resources
 
 ---
 
@@ -3028,7 +3028,7 @@ Table of Contents
 
 Table of Contents
 
- .......................................................................................................38, 1 = . ANNEX B: Renewal of fixed-term and temporary appointments.................................................42, 1 = . ANNEX C: Termination
+ ......................................................................................................., 1 = 38. ANNEX B: Renewal of fixed-term and temporary appointments ................................................., 1 = 42. ANNEX C: Termination Indemnity
 
 ---
 
@@ -3039,7 +3039,7 @@ Table of Contents
 
 Table of Contents
 
- Indemnity..................................................................................................44, 1 = . ANNEX D: Summary of the agreement of the SMC......................................................................45, 1 = . ANNEX E: Relocation to another country: List of policies regarding changes to applicable allowances and benefits for internationally recruited staff
+ .................................................................................................., 1 = 44. ANNEX D: Summary of the agreement of the SMC ......................................................................, 1 = 45. ANNEX E: Relocation to another country: List of policies regarding changes to applicable allowances and benefits for internationally recruited staff members. ......................................., 1 =
 
 ---
 
@@ -3049,7 +3049,7 @@ Table of Contents
 - **Headings:** Table of Contents
 
 Table of Contents
- members........................................47, 1 = . ANNEX F: Impact of part- time employment on staff members' conditions of service, 1 = .............48. ANNEX G: Separation: Summary of applicable allowances and benefits for internationally locally recruited UN staff members...............................................................................................52, 1 = and. ANNEX H: Glossary of terms / Terminology for the movement of staff members ...................66, 1 = 
+ 47. ANNEX F: Impact of part- time employment on staff members' conditions of service ............., 1 = 48. ANNEX G: Separation: Summary of applicable allowances and benefits for internationally locally recruited UN staff members. .............................................................................................., 1 = and 52. ANNEX H: Glossary of terms / Terminology for the movement of staff members ..................., 1 = 66
 
 ---
 
@@ -7749,7 +7749,7 @@ The Steering Committee for the Improvement of the Status of Women in the Secreta
 
 Section 2 Terms of reference
 - 2.1 The Steering Committee shall have the following terms of reference:
-- (a) To review and evaluate the Strategic Plan of Action for the Improvement of the Status of Women in the Secretariat for 1995-2000, taking into account the relevant provisions of the Beijing Declaration and Platform for Action,
+2. (a) To review and evaluate the Strategic Plan of Action for the Improvement of the Status of Women in the Secretariat for 1995-2000, taking into account the relevant provisions of the Beijing Declaration and Platform for Action,
 * Personnel Manual index No. 1180.
 
 ---
@@ -9524,7 +9524,7 @@ ST/IC/2026/3
 
 ST/IC/2026/3
 
-,  = . , Is it reimbursable? = (b) Be generally medically recognized and fully approved by the relevant legislation in force; (c) Be required as the result of an illness, accident or maternity.. Drugs (prescription),  = General coverage. Drugs (prescription), Is it reimbursable? = Reimbursable at 80 per cent if prescribed by a physician for a specific diagnosed disease. Prescribed pharmaceutical products need to:. ,  = Inpatient. , Is it reimbursable? = Reimbursable at the rate of 100 per cent if prescribed by the attending physician and for use in the hospital.. ,  = Outpatient. , Is it reimbursable? = Reimbursable at the rate of 80 per cent if prescribed by the attending physician. Attending physician's prescription must specify the length of treatment. Aprescription may cover treatment or use up to one year, provided the attending physician clearly and specifically indicates that drug treatment is required for the whole year. Reimbursement is limited to up to a three-month supply at a time. If the duration of the treatment exceeds one year, the attending physician must reassess the treatment and issue a new prescription.. ,  =
+,  = . , Is it reimbursable? = (b) Be generally medically recognized and fully approved by the relevant legislation in force; (c) Be required as the result of an illness, accident or maternity.. Drugs (prescription),  = General coverage. Drugs (prescription), Is it reimbursable? = Reimbursable at 80 per cent if prescribed by a physician for a specific diagnosed disease. Prescribed pharmaceutical products need to:. ,  = Inpatient. , Is it reimbursable? = Reimbursable at the rate of 100 per cent if prescribed by the attending physician and for use in the hospital.. ,  = Outpatient. , Is it reimbursable? = Reimbursable at the rate of 80 per cent if prescribed by the attending physician. Attending physician's prescription must specify the length of treatment. A prescription may cover treatment or use up to one year, provided the attending physician clearly and specifically indicates that drug treatment is required for the whole year. Reimbursement is limited to up to a three-month supply at a time. If the duration of the treatment exceeds one year, the attending physician must reassess the treatment and issue a new prescription.. ,  = Replacement of
 
 ---
 
@@ -9535,7 +9535,7 @@ ST/IC/2026/3
 
 ST/IC/2026/3
 
- Replacement of drugs resulting from loss, theft or breakage. , Is it reimbursable? = Non-reimbursable.. Durable medical equipment,  = Durable medical equipment. Durable medical equipment, Is it reimbursable? = The Plan reimburses rental (or purchase when more economical or if equipment cannot be rented) at the rate of 80 per cent if prescribed by the attending physician as medically necessary. The prescription must indicate the medical condition requiring the equipment. Subject to prior authorization.. Electric toothbrush,  = Electric toothbrush. Electric toothbrush, Is it reimbursable? = Non-reimbursable.. Embryo, egg or semen cryopreservation (freezing),  = Embryo, egg or semen cryopreservation (freezing). Embryo, egg or semen cryopreservation (freezing), Is it reimbursable? = Normally non-reimbursable. Only covered in cases of serious illness, subject to prior authorization. If approved, reimbursable at the rate of 80 per cent, subject to the lifetime maximum benefit under infertility treatment.. Employment examinations,  = Employment examinations. Employment examinations, Is it reimbursable? =
+ drugs resulting from loss, theft or breakage. , Is it reimbursable? = Non-reimbursable.. Durable medical equipment,  = Durable medical equipment. Durable medical equipment, Is it reimbursable? = The Plan reimburses rental (or purchase when more economical or if equipment cannot be rented) at the rate of 80 per cent if prescribed by the attending physician as medically necessary. The prescription must indicate the medical condition requiring the equipment. Subject to prior authorization.. Electric toothbrush,  = Electric toothbrush. Electric toothbrush, Is it reimbursable? = Non-reimbursable.. Embryo, egg or semen cryopreservation (freezing),  = Embryo, egg or semen cryopreservation (freezing). Embryo, egg or semen cryopreservation (freezing), Is it reimbursable? = Normally non-reimbursable. Only covered in cases of serious illness, subject to prior authorization. If approved, reimbursable at the rate of 80 per cent, subject to the lifetime maximum benefit under infertility treatment.. Employment examinations,  = Employment examinations. Employment examinations, Is it reimbursable? =
 
 ---
 
@@ -11107,7 +11107,7 @@ Duration of rest and recuperation absence from the duty station and combination 
 Duration of rest and recuperation absence from the duty station and combination with other types of authorized absence
 - 3.10  When staff members are permitted to combine rest and recuperation with travel on official business or other type of authorized absence for their personal convenience, any additional costs above the authorized entitlement in respect of the official business travel or other type of authorized absence shall be borne by the staff member. The Organization  shall  not  be  responsible  for  any  additional  expenses  or liabilities  that  may  be incurred as a result of combining rest and recuperation with travel on official business or other type of authorized absence, including any costs incurred in connection with delays, ticket changes, cancellations or fare increases.
 - 3.11  Rest and recuperation may not be combined with any of the following:
-- (a) Travel on home leave, family visit or reverse education grant;
+5. (a) Travel on home leave, family visit or reverse education grant;
 
 ---
 
@@ -11441,7 +11441,7 @@ to expose United Nations staff members to state-of-the-art research and practice
 
 Section 1 General provisions
 - 1.2 Sabbatical leave may be approved for eligible staff members seeking to pursue projects of study and research in:
-- (a) Universities  that  are  recognized,  accredited  or  otherwise  sanctioned  by competent national authorities of the country in which the university is based; (b) Independent institutions worldwide; (c) Participating research and training centres of the United Nations University; (d) Institutions  that  are  members  of  the  Academic  Council  on  the  United Nations System.
+2. (a) Universities  that  are  recognized,  accredited  or  otherwise  sanctioned  by competent national authorities of the country in which the university is based; (b) Independent institutions worldwide; (c) Participating research and training centres of the United Nations University; (d) Institutions  that  are  members  of  the  Academic  Council  on  the  United Nations System.
 - 1.3 Sabbatical leave shall not be approved for projects of study or research aimed at preparing the staff member for examinations for employment or promotion in the United Nations or elsewhere (e.g. the young professionals programme and  equivalent examinations in other international organizations, competitive language examinations).
 ST/AI/2015/5
 2/8
@@ -15829,9 +15829,9 @@ The Under-Secretary-General for Management Strategy, Policy and Compliance, purs
 
 Section 1 General provisions and scope
 - 1.1 The provisions of the present instruction shall apply to official travel of:
-- (a) Staff members under conditions established in staff rule 7.2;
-- (b) Eligible family members as defined in staff rule 7.2;
-- (c) All other authorized United Nations travellers who are not staff members, except as provided in section 1.2, below whose standard of travel accommodation by air shall be established in accordance with section 4.5 below.
+2. (a) Staff members under conditions established in staff rule 7.2;
+3. (b) Eligible family members as defined in staff rule 7.2;
+4. (c) All other authorized United Nations travellers who are not staff members, except as provided in section 1.2, below whose standard of travel accommodation by air shall be established in accordance with section 4.5 below.
 - 1.2 The  provisions  of  the  present  instruction  shall  not  affect  the  standard  of accommodation  of  air  travel  of  members  of  organs  and/or  subsidiary  organs, committees, councils and commissions of the United Nations, which shall be based on the provisions of Secretary-General's bulletin ST/SGB/107/Rev.6, or as superseded.
 - 1.3 In accordance with staff rule 5.1, subject to the needs of the Organization, staff members may be called upon to work beyond normal working hours established for each duty station. In this regard, staff members may be required to travel on official business during any day of the week, including weekends or on official holidays.
 
@@ -16048,8 +16048,8 @@ Staff members attending consecutive meetings
 
 Section 6 Travel time on home leave or family visit
 - 6.1 For travel undertaken during a working day on both the outward and the return journey on home leave or family visit, including under the lump-sum option set out in section 12 below, staff members shall be granted a fixed amount of travel time not chargeable to annual leave, based on the approved route as follows:
-- (a) One day for each journey of 11 hours or less;
-- (b) A maximum of two days for each journey of more than 11 hours.
+2. (a) One day for each journey of 11 hours or less;
+3. (b) A maximum of two days for each journey of more than 11 hours.
 In  computing  the  duration  of  a  journey  for  the  purpose  of  travel  time,  each necessary waiting period between connecting flights shall be counted. No travel time shall  be  granted for travel undertaken on a weekend or official holiday at the duty station of the staff member.
 - 6.2 There shall be no entitlement to subsistence allowance for travel time.
 
@@ -16143,7 +16143,7 @@ Rates of reimbursement
 Section 9 Terminal expenses
 - 9.1 In accordance with staff rule 7.6, terminal expenses incurred for each required trip between the airport or other point of arrival or departure and the hotel or other place of dwelling shall be paid in a fixed amount in respect of the staff member and, where applicable, each eligible family member authorized to travel at United Nations expense.  Such  fixed  amounts,  and  any  reduction  applicable  when  official  United Nations, government or any other type of transport is made available for the trip, shall be set out in the information circular on official travel issued by the Under-SecretaryGeneral for Management Strategy, Policy and Compliance.
 - 9.2 No terminal expenses shall be paid in respect of:
-- (a) An intermediate stop that is not authorized;
+3. (a) An intermediate stop that is not authorized;
 (b) An  intermediate  forced  connection  of  less  than  six  hours  that  does  not involve leaving the terminal or is exclusively for the purpose of making an onward connection;
 - (c) Travel using the lump-sum option;
 - (d) Travel by privately owned motor vehicle.
@@ -16182,8 +16182,8 @@ In  accordance  with  staff  rule  7.8,  expenses  that  are  deemed  necessary 
 
 Section 11 Travel advances
 - 11.1  An advance payment of 100 per cent may be made to a staff member authorized to travel on official business in respect of the following:
-- (a) Estimated subsistence allowance;
-- (b) Terminal expenses payable under staff rule 7.6 on the basis of  amounts estimated and certified by the appropriate certifying officer.
+2. (a) Estimated subsistence allowance;
+3. (b) Terminal expenses payable under staff rule 7.6 on the basis of  amounts estimated and certified by the appropriate certifying officer.
 No advance payment shall be made in respect of miscellaneous travel expenses under staff rule 7.8 and section 10 above.
 - 11.2  No travel advance payment shall be made for travel on separation from service.
 - 11.3  An advance of up to 75 per cent of the estimated subsistence allowance may be made  to  individuals  who  are  not  staff  members,  such  as  consultants,  individual contractors or members of committees.
@@ -17292,9 +17292,9 @@ ANNEX - Summary table of FWA and AWA
 - **Page:** 1
 - **Headings:** (no heading)
 
-United   Nations ST /IC/1999/99
+United Nations ST/IC/1999/99
 Secretariat
-To: Members of the staf f From: Assistant Secretary-General, Of fice of Central Support Services
+To: Members of the staff From: Assistant Secretary-General, Office of Central Support Services
 
 ---
 
@@ -17304,9 +17304,11 @@ To: Members of the staf f From: Assistant Secretary-General, Of fice of Central 
 - **Headings:** Subject: Excess baggage, shipments and insurance **
 
 Subject: Excess baggage, shipments and insurance **
-1. The purpose of this circular is to inform the staf f of the procedures to be followed when submitting a claim or request under the provisions of administrative instruction ST/AI/1999/15, 'Excess baggage, shipments and insurance' ('the instruction'), relating
-2. in particular to: (a) Claims for reimbursement of excess baggage char ges, requests for a cash advance against an excess baggage entitlement, requests for conversion of excess baggage to unaccompanied shipment and for conversion of unaccompanied shipments to excess baggage, under part I of the instruction; (b) The manner in which staf f members make their shipping arrangements and submit claims or requests for conversion of surface entitlements to air shipments, for split shipments, for transportation of privately owned automobiles or for storage, under part II of the instruction; and (c) The manner in which staf f members make their insurance arrangements and submit claims, under part III of the instruction. This circular also provides additional related information which staf f members may
+1. The purpose of this circular is to inform the staff of the procedures to be followed when submitting a claim or request under the provisions of administrative instruction ST/AI/1999/15, 'Excess baggage, shipments and insurance' ('the instruction'), relating
+2. in particular to: (a) Claims for reimbursement of excess baggage charges, requests for a cash advance against an excess baggage entitlement, requests for conversion of excess baggage to unaccompanied shipment and for conversion of unaccompanied shipments to excess baggage, under part I of the instruction; (b) The manner in which staff members make their shipping arrangements and submit claims or requests for conversion of surface entitlements to air shipments, for split shipments, for transportation of privately owned automobiles or for storage, under part II of the instruction; and (c) The manner in which staff members make their insurance arrangements and submit claims, under part III of the instruction. This circular also provides additional related information which staff members may
 2. find useful when exercising their entitlements under the provisions of the instruction.
+* The present circular will be in effect until further notice.
+**
 
 ---
 
@@ -17316,8 +17318,6 @@ Subject: Excess baggage, shipments and insurance **
 - **Headings:** Subject: Excess baggage, shipments and insurance **
 
 Subject: Excess baggage, shipments and insurance **
-* The present circular will be in ef fect until further notice.
-**
 Personnel Manual index No. 7195.
 ST/IC/1999/99
 - I. Excess baggage
@@ -17330,8 +17330,8 @@ ST/IC/1999/99
 - **Headings:** Reimbursement of excess baggage charges and cash advance against the excess baggage entitlement
 
 Reimbursement of excess baggage charges and cash advance against the excess baggage entitlement
-3. For reimbursement of excess baggage char ges, the staf f member completes an F .10 claim  form  (voucher  for  reimbursement  of  expenses)  and,  in  addition  to  the  other documents required by the form, attaches the receipts from the carrier for excess baggage payments. The completed F .10 form and attached documentation are submitted to the executive or local personnel of fice.
-4. If the staf f member needs a cash advance against his/her excess baggage entitlement, a request to that ef fect is submitted to the executive or local personnel of fice which will determine the anticipated cost within the authorized limit and indicate the amount of the advance on the travel authorization. The staf f member accounts for the use of the advance no later than two weeks after completion of the journey , by attaching the receipts from the carrier for excess baggage costs to the F .10 claim form.
+3. For reimbursement of excess baggage charges, the staff member completes an F.10 claim  form  (voucher  for  reimbursement  of  expenses)  and,  in  addition  to  the  other documents required by the form, attaches the receipts from the carrier for excess baggage payments. The completed F.10 form and attached documentation are submitted to the executive or local personnel office.
+4. If  the  staff  member needs a cash advance against his/her excess baggage entitlement, a request to that effect is submitted to the executive or local personnel office which will determine the anticipated cost within the authorized limit and indicate the amount of the advance on the travel authorization. The staff member accounts for the use of the advance no later than two weeks after completion of the journey, by attaching the receipts from the carrier for excess baggage costs to the F.10 claim form.
 
 ---
 
@@ -17341,7 +17341,7 @@ Reimbursement of excess baggage charges and cash advance against the excess bagg
 - **Headings:** Conversion of excess baggage to unaccompanied shipment
 
 Conversion of excess baggage to unaccompanied shipment
-5. When the baggage allowance is calculated by the airline on the basis of weight, a staf f member who wishes to convert the excess baggage entitlement to an equivalent weight in unaccompanied shipment submits a written request to the executive or local personnel of fice in advance of the travel. The approval of the request is indicated in the travel authorization, which will specify the kilos of excess baggage authorized for conversion to unaccompanied shipment and state that no cash advance or reimbursement is to be allowed for that amount of excess baggage entitlement.
+5. When the baggage allowance is calculated by the airline on the basis of weight, a staff member who wishes to convert the excess baggage entitlement to an equivalent weight in unaccompanied shipment submits a written request to the executive or local personnel office in advance of the travel. The approval of the request is indicated in the travel  authorization,  which  will  specify  the  kilos  of  excess  baggage  authorized  for conversion to unaccompanied shipment and state that no cash advance or reimbursement is to be allowed for that amount of excess baggage entitlement.
 
 ---
 
@@ -17351,7 +17351,7 @@ Conversion of excess baggage to unaccompanied shipment
 - **Headings:** Conversion of unaccompanied shipment entitlement to excess baggage
 
 Conversion of unaccompanied shipment entitlement to excess baggage
-6. Staf f members who wish to convert their unaccompanied shipment entitlement on home leave, family visit or education grant travel to excess baggage make a written request to the executive or local personnel of fice in advance of the travel. Approval of the request is indicated in the travel authorization.
+6. Staff members who wish to convert their unaccompanied shipment entitlement on home leave, family visit or education grant travel to excess baggage make a written request to the executive or local personnel office in advance of the travel. Approval of the request is indicated in the travel authorization.
 
 ---
 
@@ -17361,10 +17361,10 @@ Conversion of unaccompanied shipment entitlement to excess baggage
 - **Headings:** General shipping arrangements
 
 General shipping arrangements
-7. Shipments of personal ef fects and household goods are arranged in accordance with the procedures established by the United Nations of fice that authorizes the shipment. Staf f members should NOT make arrangements for the shipment of their personal ef fects and household  goods  until  they  receive  the  necessary  prior  authorization  and  related instructions from the Or ganization. Such authorization is normally given in a travel authorization, which indicates the staf f   member's entitlements.
-8. Shipments of staf f members' personal ef fects and household goods are usually arranged by one of the United Nations of fices listed in paragraph 21 below or through
+7. Shipments of personal effects and household goods are arranged in accordance with the procedures established by the United Nations office that authorizes the shipment. Staff members should NOT make arrangements for the shipment of their personal effects and household  goods  until  they  receive  the  necessary  prior  authorization  and  related instructions from the Organization. Such authorization is normally given in a travel authorization, which indicates the staff member's entitlements.
+8. Shipments of staff members' personal effects and household goods are usually arranged by one of the United Nations offices listed in paragraph 21 below or through
 2
-- another  United  Nations  or  UNDP  of fice,  whenever  practical,  or  through  a  moving company arranged by United Nations Headquarters. Where the staf f m mber is entitled to removal costs under rule 107.27 and the Or ganization has no arrangement with a particular firm to undertake removal shipments, the staf f member may be required to take three bids from local companies of his or her choice to serve as a basis for a decision by the Or ganization as to which company should be requested to arrange the shipment.
+- another  United  Nations  or  UNDP  office,  whenever  practical,  or  through  a  moving company arranged by United Nations Headquarters. Where the staff member is entitled to removal costs under rule 107.27 and the Organization has no arrangement with a particular firm to undertake removal shipments, the staff member may be required to take three bids from local companies of his or her choice to serve as a basis for a decision by the Organization as to which company should be requested to arrange the shipment.
 
 ---
 
@@ -17374,17 +17374,18 @@ General shipping arrangements
 - **Headings:** General shipping arrangements
 
 General shipping arrangements
-9. Exceptionally , staf f members may also, at their request, be authorized to obtain three bids for door-to-door services when they do not wish to use the firm indicated by the United Nations and are prepared to prepay all costs and claim reimbursement through the of fice which issued the travel authorization. Staf f members authorized to use this exceptional procedure are reminded that they may not be reimbursed for amounts in excess of the amount payable by the United Nations for the same weight or volume, within the entitlement, to the packing, moving and shipping companies that generally service the United Nations of fice where arrangements are being made. All bids should be requested after the staf f member has decided which household goods he or she wishes to ship. The United Nations is not responsible for the performance of services by the company selected by the staf f   member .
+9. Exceptionally, staff members may also, at their request, be authorized to obtain three bids for door-to-door services when they do not wish to use the firm indicated by the United Nations and are prepared to prepay all costs and claim reimbursement through the office which issued the travel authorization. Staff members authorized to use this exceptional procedure are reminded that they may not be reimbursed for amounts in excess of the amount payable by the United Nations for the same weight or volume, within the entitlement, to the packing, moving and shipping companies that generally service the United Nations office where arrangements are being made. All bids should be requested after the staff member has decided which household goods he or she wishes to ship. The United Nations is not responsible for the performance of services by the company selected by the staff member.
+10. Staff members are advised NOT to include items such as jewellery, currency or coins in shipments. Insurance companies generally charge higher premiums on articles of special  or  unusual  value,  as  well  as  on  antiques,  jewellery,  furs,  coin  and  stamp collections, irrespective of their value. In such cases, any cost above the normal premium for insuring standard items is to be borne by the staff member.
 
 ---
 
 ## Chunk 50_n9936699-8
 - **Source:** 50_n9936699.pdf
 - **Page:** 3
-- **Headings:** General shipping arrangements
+- **Headings:** Estimates and packing
 
-General shipping arrangements
-10. Staf f members are advised NOT to include items such as jewellery , currency or coins in shipments. Insurance companies generally char ge higher premiums on articles of special  or  unusual  value,  as  well  as  on  antiques,  jewellery ,  furs,  coin  and  stamp collections, irrespective of their value. In such cases, any cost above the normal premium for insuring standard items is to be borne by the staf f   member .
+Estimates and packing
+11. Packing companies usually send an estimator to look at the goods being shipped so as to provide an estimate of their weight and volume and decide what kind and what amount of packing material will be necessary. The estimate is not binding on the company or  the  Organization  but  serves  as  a  guide  to  the  company  regarding  the  packing requirements and to the staff member regarding the amount of goods that may be shipped within his or her entitlement, as well as the personal costs that may be incurred if it appears that the entitlement may be exceeded. The staff member should arrange to obtain the estimate after deciding which household goods are to be shipped and should request a signed copy of the estimate. The staff member should make sure that the estimate is in weight and volume in both gross and net terms.
 
 ---
 
@@ -17394,40 +17395,41 @@ General shipping arrangements
 - **Headings:** Estimates and packing
 
 Estimates and packing
-11. Packing companies usually send an estimator to look at the goods being shipped so as to provide an estimate of their weight and volume and decide what kind and what amount of packing material will be necessary . The estimate is not binding on the company or  the  Or ganization  but  serves  as  a  guide  to  the  company  regarding  the  packing requirements and to the staf f member regarding the amount of goods that may be shipped within his or her entitlement, as well as the personal costs that may be incurred if it appears that the entitlement may be exceeded. The staf f member should arrange to obtain the estimate after deciding which household goods are to be shipped and should request a signed copy of the estimate. The staf f member should make sure that the estimate is in weight and volume in both gross and net terms.
+12. The staff member or his or her representative should be present during packing to make certain that all the goods are packed. The workmen from the packing company will normally make up a packing list and note the condition of the goods on this list, usually in an abbreviated form. For example, if a piece of furniture is 'marred' or 'gouged', the workman may enter 'M' or 'G' on the packing list. The staff member should be aware of the meaning of all abbreviations and make certain that the condition of the goods is described accurately. A statement to this effect should be written on the packing list before it is signed, and a copy of the signed packing list should be retained by the staff member.
 
 ---
 
 ## Chunk 50_n9936699-10
 - **Source:** 50_n9936699.pdf
 - **Page:** 3
-- **Headings:** Estimates and packing
+- **Headings:** Forwarding arrangements
 
-Estimates and packing
-12. The staf f member or his or her representative should be present during packing to make certain that all the goods are packed. The workmen from the packing company will normally make up a packing list and note the condition of the goods on this list, usually in an abbreviated form. For example, if a piece of furniture is 'marred' or 'gouged', the workman may enter 'M' or 'G' on the packing list. The staf f member should be aware of the meaning of all abbreviations and make certain that the condition of the goods is descri bed accurately . A statement to this ef fect should be written on the packing list before it is signed, and a copy of the signed packing list should be retained by the staf f member .
+Forwarding arrangements
+13. If the staff member is proceeding to a new duty station, the shipment should be sent care of the United Nations office there, unless the United Nations advises the staff member
+ST/IC/1999/99
+4
 
 ---
 
 ## Chunk 50_n9936699-11
 - **Source:** 50_n9936699.pdf
-- **Page:** 3
+- **Page:** 4
 - **Headings:** Forwarding arrangements
 
 Forwarding arrangements
-13. If the staf f member is proceeding to a new duty station, the shipment should be sent care of the United Nations of fice there, unless the United Nations advises the staf f member
-ST/IC/1999/99
-4
-- otherwise. Shipments to New Y ork should be addressed to the staf f   member c/o United Nations T ransportation Operations Section (room S-2012), New Y ork, NY 10017, USA.
+- otherwise. Shipments to New York should be addressed to the staff member c/o United Nations Transportation Operations Section (room S-2012), New York, NY 10017, USA.
+14. If the shipment is not consigned to a United Nations office (e.g., upon separation) and the United Nations has not made arrangements with an agent at the destination to provide necessary services with regard to customs clearance and delivery from the seaport or airport to the residence or a commercial warehouse, the agent's invoice for these services should be paid by the staff member after careful review of the required supporting documents, including rated airway bills or bills of lading and weigh master certificates. The delivery receipt, signed by the staff member or his or her authorized representative, the agent's receipted invoice, and all supporting documents should be submitted, together with an F.10 claim form, for reimbursement of expenses. Approved costs within the limits of the entitlement are reimbursed to the staff member after deduction of any amounts that may be due to the Organization from the staff member for excess shipping, insurance or other related costs.
 
 ---
 
 ## Chunk 50_n9936699-12
 - **Source:** 50_n9936699.pdf
 - **Page:** 4
-- **Headings:** Forwarding arrangements
+- **Headings:** Arrangements at destination
 
-Forwarding arrangements
-14. If the shipment is not consigned to a United Nations of fice (e.g., upon separation) and the United Nations has not made arrangements with an agent at the destination to provide necessary services with regard to customs clearance and delivery from the seaport or airport to the residence or a commercial warehouse, the agent's invoice for these services should be paid by the staf f member after careful review of the required supporting documents, including rated airway bills or bills of lading and weigh master certificates. The delivery receipt, signed by the staf f member or his or her authorized representative, the agent's receipted invoice, and all supporting documents should be submitted, together with an F .10 claim form, for reimbursement of expenses. Approved costs within the limits of the entitlement are reimbursed to the staf f member after deduction of any amounts that may be due to the Or ganization from the staf f member for excess shipping, insurance or other related costs.
+Arrangements at destination
+15. Staff members should acquaint themselves with import procedures, as well as with possible customs restrictions or limitations at the destination, through the embassy or consular office concerned in the country of departure. Import procedures may require presentation of an inventory certified by a consular officer or may involve presentation of evidence regarding the staff member's previous country of residence. Copies of invoices may also be required for any recent purchases.
+16. It is important for the staff member to be present when the shipment arrives at the destination in order to attend to customs clearance formalities and arrange for delivery to  the  residence.  This  factor  should  be  taken  into  account  in  making  the  shipping arrangements,  even  though  the  scheduling  of  the  shipments  may  be  difficult  and unpredictable. If the staff member is not present at the destination, the shipment may be retained pending clearance, and demurrage charges payable by the staff member may be incurred.
 
 ---
 
@@ -17437,39 +17439,39 @@ Forwarding arrangements
 - **Headings:** Arrangements at destination
 
 Arrangements at destination
-15. Staf f members should acquaint themselves with import procedures, as well as with possible customs restrictions or limitations at the destination, through the embassy or consular of fice concerned in the country of departure. Import procedures may require presentation of an inventory certified by a consular of ficer or may involve presentation of evidence regarding the staf f member's previous country of residence. Copies of invoices may also be required for any recent purchases.
-16. It is important for the staf f member to be present when the shipment arrives at the destination in order to attend to customs clearance formalities and arrange for delivery to the residence. This factor should be taken into account in making the shipping arrangements,  even  though  the  scheduling  of  the  shipments  may  be  dif ficult  and unpredictable. If the staf f member is not present at the destination, the shipment may be retained pending clearance, and demurrage char ges payable by the staf f member may be incurred.
+17. Upon delivery to the residence, the staff member or the person duly authorized by him or her to receive the shipment should check the shipping documents to note whether any cases are missing and should examine the packing cases carefully for any external damage such as water marks, dents or holes. If damage or loss is noted or even suspected, the recipient should make a notation on the receipt, which should not be signed until the required notation of actual or suspected loss or damage has been made. A copy of the receipt should be retained, since it is an essential supporting document for any claim that may arise.
 
 ---
 
 ## Chunk 50_n9936699-14
 - **Source:** 50_n9936699.pdf
 - **Page:** 4
-- **Headings:** Arrangements at destination
+- **Headings:** Transportation of privately owned automobiles
 
-Arrangements at destination
-17. Upon delivery to the residence, the staf f member or the person duly authorized by him or her to receive the shipment should check the shipping documents to note whether any cases are missing and should examine the packing cases carefully for any external damage such as water marks, dents or holes. If damage or loss is noted or even suspected, the recipient should make a notation on the receipt, which should not be signed until the required notation of actual or suspected loss or damage has been made. A copy of the receipt should be retained, since it is an essential supporting document for any claim that may arise.
+Transportation of privately owned automobiles
+18. Under staff rules 107.27 (d) (iv) and 207.20 (l) and section 12 of administrative instruction ST/AI/1999/15, 'Excess baggage, shipments and insurance', one of the conditions for the partial reimbursement of the cost of transportation of privately owned automobiles is that the duty station to which the automobile is being transported be in a  country  or  territory  designated  as  one  to  which  the  United  Nations  may  accept responsibility for such cost. The list of these countries and territories is communicated
+- to the staff by the information circular on transportation of privately owned automobiles issued by the Assistant Secretary-General for Human Resources Management.
 
 ---
 
 ## Chunk 50_n9936699-15
 - **Source:** 50_n9936699.pdf
-- **Page:** 4
-- **Headings:** Transportation of privately owned automobiles
+- **Page:** 5
+- **Headings:** III. Insurance
 
-Transportation of privately owned automobiles
-18. Under staf f rules 107.27 (d) (iv) and 207.20 (l) and section 12 of administrative instruction ST/AI/1999/15, 'Excess baggage, shipments and insurance', one of the conditions for the partial reimbursement of the cost of transportation of privately owned automobiles is that the duty station to which the automobile is being transported be in a  country  or  territory  designated  as  one  to  which  the  United  Nations  may  accept responsibility for such cost. The list of these countries and territories is communicated
-- to the staf f by the information circular on transportation of privately owned automobiles issued by the Assistant Secretary-General for Human Resources Management.
+III. Insurance
+19. Insurance arrangements may be made by the Organization or by the staff member.
 
 ---
 
 ## Chunk 50_n9936699-16
 - **Source:** 50_n9936699.pdf
 - **Page:** 5
-- **Headings:** III. Insurance
+- **Headings:** Insurance arrangements made by the Organization
 
-III. Insurance
-19. Insurance arrangements may be made by the Or ganization or by the staf f member .
+Insurance arrangements made by the Organization
+20. If the staff member elects to have the United Nations arrange for insurance against all risks of physical loss or damage from any external cause on unaccompanied shipments authorized to be shipped and insured at United Nations expense, he or she must provide, prior  to  shipment,  an  itemized  inventory  of  all  articles  in  the  shipment,  including containers such as suitcases, and the replacement value in United States dollars of each article in the shipment. Form PT.78, entitled 'Itemized valued inventory of household goods and personal effects', should be used for this purpose. All articles of special value, such  as  antiques,  jewellery,  furs,  and  coin  and  stamp  collections,  should  be  listed separately (see para. 10 above). If the staff member has more than one shipment, an itemized valued inventory for each must be prepared separately.
+21. Requests for insurance arrangements by the United Nations, and the itemized valued inventory are to be submitted to the office indicated below:
 
 ---
 
@@ -17479,74 +17481,74 @@ III. Insurance
 - **Headings:** Insurance arrangements made by the Organization
 
 Insurance arrangements made by the Organization
-20. If the staf f member elects to have the United Nations arrange for insurance against all risks of physical loss or damage from any external cause on unaccompanied shipments authorized to be shipped and insured at United Nations expense, he or she must provide, prior to shipment, an itemized inventory of all articles in the shipment, including containers such as suitcases, and the replacement value in United States dollars of each article in the shipment. Form PT .78, entitled 'Itemized valued inventory of household goods and personal ef fects', should be used for this purpose. All articles of special value, such  as  antiques,  jewellery ,  furs,  and  coin  and  stamp  collections,  should  be  listed separately (see para. 10 above). If the staf member has more than one shipment, an itemized valued inventory for each must be prepared separately .
-21. Requests for insurance arrangements by the United Nations, and the itemized valued inventory are to be submitted to the of fice indicated below:
+(a) New York: Transportation Operations Section, Travel and Transportation Service, OCSS, for shipments: (i) To New York from all places, except Vienna; (ii) From New York to all places, except Geneva and Vienna; (iii) To or from any other place, except Geneva and Vienna. (b) Geneva: Transportation, Travel and Housing Unit, UNOG, for shipments: (i) To Geneva from all places; (ii) From Geneva to all places, except New York. (c) Vienna: Travel and Transportation Unit, General Support Section, UNOV, for shipments: (i) To Vienna from all places, except Geneva; (ii) From Vienna to all places, except Geneva; (iii) To or from any other place, except Geneva, for staff administered by UNOV.
 
 ---
 
 ## Chunk 50_n9936699-18
 - **Source:** 50_n9936699.pdf
 - **Page:** 5
-- **Headings:** Insurance arrangements made by the Organization
-
-Insurance arrangements made by the Organization
-(a) New Y ork: T ransportation Operations Section, T ravel and T ransportation Service, OCSS, for shipments: (i) To  New Y ork from all places, except V ienna; (ii) From New Y ork to all places, except Geneva and V ien a; (iii) To  or from any other place, except Geneva and V ienna. (b) Geneva: T ransportation, T ravel and Housing Unit, UNOG, for shipments: (i) To  Geneva from all places; (ii) From Geneva to all places, except New Y ork. (c) V ienna: T ravel and T ransportation Unit, General Support Section, UNOV , for shipments: (i) To  V ienna from all places, except Geneva; (ii) From Vienna to all places, except Geneva; (iii) To  or from any other place, except Geneva, for staf f   administered by UNOV .
-
----
-
-## Chunk 50_n9936699-19
-- **Source:** 50_n9936699.pdf
-- **Page:** 5
 - **Headings:** Insurance company liability
 
 Insurance company liability
-22. Staf f members are reminded that, if they do not request insurance for the total value shown on the inventory , the insurance company's liability is reduced and any resulting insurance  claim  will  be  settled  on  a  reduced  pro  rata  basis.  For  example,  if  an unaccompanied shipment valued at $50,000 is insured for only $25,000, the staf f member will not receive more than 50 per cent of the value listed in the inventory for any goods lost or damaged.
+22. Staff members are reminded that, if they do not request insurance for the total value shown on the inventory, the insurance company's liability is reduced and any resulting insurance  claim  will  be  settled  on  a  reduced  pro  rata  basis.  For  example,  if  an unaccompanied shipment valued at $50,000 is insured for only $25,000, the staff member will not receive more than 50 per cent of the value listed in the inventory for any goods lost or damaged.
 5
 ST/IC/1999/99
 6
 
 ---
 
-## Chunk 50_n9936699-20
+## Chunk 50_n9936699-19
 - **Source:** 50_n9936699.pdf
 - **Page:** 6
 - **Headings:** Information on premium and insurance company's representative at destination
 
 Information on premium and insurance company's representative at destination
-23. Information on the premium char geable under the United Nations insurance policy is available upon request from the of fice that is responsible for arranging the insurance of the shipment. Normally , the staf f   member receives a notice from the United Nations indicating the amount of extra premium costs payable some time after delivery of the shipment. However ,   in cases such as separation from service or extension of insurance (see para. 26 below), prepayment is required.
-24. Staf f members should request from the United Nations of fice that arranged the insurance the name and address of the representative of the insurance company agent at destination.
+23. Information on the premium chargeable under the United Nations insurance policy is available upon request from the office that is responsible for arranging the insurance of the shipment. Normally, the staff member receives a notice from the United Nations indicating the amount of extra premium costs payable some time after delivery of the shipment. However, in cases such as separation from service or extension of insurance (see para. 26 below), prepayment is required.
+24. Staff members should request from the United Nations office that arranged the insurance the name and address of the representative of the insurance company agent at destination.
+
+---
+
+## Chunk 50_n9936699-20
+- **Source:** 50_n9936699.pdf
+- **Page:** 6
+- **Headings:** Insurance arrangements made by staff member
+
+Insurance arrangements made by staff member
+25. A staff member may arrange his or her own insurance and claim reimbursement for  the  premium  paid,  within  the  limits  specified  in  section  16  of  administrative instruction ST/AI/1999/15, 'Excess baggage, shipments and insurance'. In those cases, the staff member must submit an itemized valued inventory with a reimbursement claim supported by a receipted invoice showing the rate and amount of premium paid. The maximum amount of premium reimbursable cannot exceed the premium payable by the United Nations under its worldwide policy for equivalent coverage of the items listed on the inventory, within the limits of the entitlement.
 
 ---
 
 ## Chunk 50_n9936699-21
 - **Source:** 50_n9936699.pdf
 - **Page:** 6
-- **Headings:** Insurance arrangements made by staff member
+- **Headings:** Insurance of goods in storage before shipment
 
-Insurance arrangements made by staff member
-25. A staf f   member may arrange his or her own insurance and claim reimbursement for  the  premium  paid,  within  the  limits  specified  in  section  16  of  administrative instruction ST/AI/1999/15, 'Excess baggage, shipments and insurance'. In those cases, the staf f member must submit an itemized valued inventory with a reimbursement claim supported by a receipted invoice showing the rate and amount of premium paid. The maximum amount of premium reimbursable cannot exceed the premium payable by the United Nations under its worldwide policy for equivalent coverage of the items listed on the inventory ,   within the limits of the entitlement.
+Insurance of goods in storage before shipment
+26. If goods are stored at a commercial warehouse prior to shipment without being insured while in storage, an insurance company will not normally insure them afterwards unless they are unpacked and examined for possible loss or damage before being shipped. Since unpacking and inspection at that stage would be impractical and also costly to the staff member, it is advisable for staff members who find it necessary to store their goods at a commercial warehouse prior to shipment to request the United Nations to obtain insurance coverage for the period that the goods are to remain in storage. Such coverage would be obtained at the staff member's own expense unless an entitlement to goods in storage exists under staff rule 107.21 (e) or 207.20 (f).
+27. If a staff member has insured goods in storage with an insurance company other than the company which the United Nations uses, the staff member is advised to arrange in-transit insurance coverage with the same company to ensure continuity and follow the procedures outlined in paragraph 25 above to claim reimbursement within the limits of the entitlement.
 
 ---
 
 ## Chunk 50_n9936699-22
 - **Source:** 50_n9936699.pdf
 - **Page:** 6
-- **Headings:** Insurance of goods in storage before shipment
+- **Headings:** Extension of insurance to cover goods placed in storage after shipment
 
-Insurance of goods in storage before shipment
-26. If goods are stored at a commercial warehouse prior to shipment without being insured while in storage, an insurance company will not normally insure them afterwards unless they are unpacked and examined for possible loss or damage before being shipped. Since unpacking and inspection at that stage would be impractical and also costly to the staf f member , it is advisable for staf f members who find it necessary to store their goods at a commercial warehouse prior to shipment to request the United Nations to obtain insurance coverage for the period that the goods are to remain in storage. Such coverage would be obtained at the staf f member's own expense unless an entitlement to goods in storage exists under staf f   rule 107.21 (e) or 207.20 (f).
-27. If a staf f member has insured goods in storage with an insurance company other than the company which the United Nations uses, the staf f member is advised to arrange in-transit insurance coverage with the same company to ensure continuity and follow the procedures outlined in paragraph 25 above to claim reimbursement within the limits of the entitlement.
+Extension of insurance to cover goods placed in storage after shipment
+28. Insurance coverage obtained by the United Nations for goods in transit ends upon arrival at the destination (i.e., the staff member's residence or a storage warehouse). If
+- staff  members  are  unable  to  take  possession  of  their  belongings  upon  arrival  at seaport/airport and the goods are to be stored, the staff members should request an extension of insurance at their own expense from the company that insured the shipment. In this way, the belongings would be protected in the event of an insurance claim. For shipments insured by the United Nations, staff members should request an extension of insurance from the appropriate office mentioned in paragraph 21 above and enclose the insurance premium payment for the expected duration of the storage. Insurance ceases automatically upon expiration of the period for which a premium to have the belongings insured has been paid. If a staff member does not provide the necessary information and prepay the premium, the United Nations will not arrange for extension of insurance, and the insurance coverage will lapse. Information on the premium chargeable for extension of insurance is available from the office that arranged the insurance.
 
 ---
 
 ## Chunk 50_n9936699-23
 - **Source:** 50_n9936699.pdf
-- **Page:** 6
-- **Headings:** Extension of insurance to cover goods placed in storage after shipment
+- **Page:** 7
+- **Headings:** Insurance claims
 
-Extension of insurance to cover goods placed in storage after shipment
-28. Insurance coverage obtained by the United Nations for goods in transit ends upon arrival at the destination (i.e., the staf f member's residence or a storage warehouse). If
-- staf f  members  are  unable  to  take  possession  of  their  belongings  upon  arrival  at seaport/airport and the goods are to be stored, the staf f members should request an extension of insurance at their own expense from the company that insured the shipment. In this way , the belongings would be protected in the event of an insurance claim. For shipments insured by the United Nations, staf f members should request an extension of insurance from the appropriate of fice mentioned in paragraph 21 above and enclose the insurance premium payment for the expected duration of the storage. Insurance ceases automatically upon expiration of the period for which a premium to have the belongings insured has been paid. If a staf f member does not provide the necessary information and prepay the premium, the United Nations will not arrange for extension of insurance, and the insurance coverage will lapse. Information on the premium char geable for extension of insurance is available from the of fice that arranged the insurance.
+Insurance claims
+29. Insofar as possible, staff members should arrange to have their belongings unpacked and examined immediately upon delivery. If damage or loss is noted or even suspected, the staff member should immediately file a claim against all carriers that handled the shipment. In the case of an air shipment, the claim against the airline for loss or damage should be filed within seven days from the date of release of the goods by the airline.
+30. If  a  sea  shipment is to be delivered to a storage warehouse and is to remain in storage for one year or longer before it is delivered to the staff member's residence, the staff member or his/her representative should file a preliminary claim for possible damage against the steamship company at the time the shipment is released by the steamship company.  In  addition,  before  the  end  of  one  year,  the  staff  member  or  his/her representative, should make a written request to the steamship company for an 'extension of suit time', since the normal period of suit time is limited to one year. Any further extension should similarly be requested from the steamship company. These preliminary steps are required to preserve the right to file a subsequent detailed claim if damage or loss is noted when the shipment is finally delivered to the residence.
 
 ---
 
@@ -17556,51 +17558,33 @@ Extension of insurance to cover goods placed in storage after shipment
 - **Headings:** Insurance claims
 
 Insurance claims
-29. Insofar as possible, staf f members should arrange to have their belongings unpacked and examined immediately upon delivery . If damage or loss is noted or even suspected, the staf f member should immediately file a claim against all carriers that handled the shipment. In the case of an air shipment, the claim against the airline for loss or damage should be filed within seven days from the date of release of the goods by the airline.
+31. In the event that a carrier appears to have lost part of a shipment, the staff member should, in the written claim against the carrier, request that a 'short-landing' certificate be issued. If it appears that a whole shipment has been lost, a 'non-delivery' certificate should be requested in writing if an arrival notification is not received from the carrier within 14 days from the shipment's expected arrival.
+32. If  the  shipment was insured through the United Nations, either in New York, Geneva or  Vienna,  the  staff  member  should  follow  the  instructions  received  from  the corresponding office regarding claim procedures.
+33. If  the  staff  member's shipment was not insured through the United Nations, the staff member should contact the insurance company that insured the shipment.
 
 ---
 
 ## Chunk 50_n9936699-25
 - **Source:** 50_n9936699.pdf
 - **Page:** 7
-- **Headings:** Insurance claims
+- **Headings:** Settlement of claims
 
-Insurance claims
-30. If a sea shipment is to be delivered to a storage warehouse and is to remain in storage for one year or longer before it is delivered to the staf f member's residence, the staf f member or his/her representative should file a preliminary claim for possible damage against the steamship company at the time the shipment is released by the steamship company.  In  addition,  before  the  end  of  one  year ,  the  staf f  member  or  his/her representative, should make a written request to the steamship company for an 'extension of suit time', since the normal period of suit time is limited to one year . Any further extension should similarly be requested from the steamship company . These preliminary steps are required to preserve the right to file a subsequent detailed claim if damage or loss is noted when the shipment is finally delivered to the residence.
+Settlement of claims
+34. Irrespective of whether or not insurance has been arranged through the United Nations, it is the staff member's personal responsibility to make sure that all documents required for an insurance claim are obtained and submitted to the insurance company. Failure to follow the procedures described in paragraphs 28, 29, 30 and the instructions
+ST/IC/1999/99
+8
+- referred to in paragraph 31 in a timely manner may render a claim unacceptable. Inquiries regarding the status of a claim should be addressed by the staff member directly to the insurance company or its local agent. However, in cases where the insurance has been arranged by the United Nations and settlements appear to have been unduly delayed or other difficulties are experienced with the insurance company, the United Nations will
+35. Claims are payable at the rate of exchange in effect at the time of settlement. Payments in connection with an insurance claim may be received from the carrier or the insurance company. In all cases where payments are received from a carrier, the insurance company must be notified through the United Nations office or the insurance company's agent that processed the claim, so that the amount of the insurance settlement may be adjusted to reflect the payment received and avoid duplication. If duplicate payments are
 
 ---
 
 ## Chunk 50_n9936699-26
 - **Source:** 50_n9936699.pdf
-- **Page:** 7
-- **Headings:** Insurance claims
-
-Insurance claims
-31. In the event that a carrier appears to have lost part of a shipment, the staf f member should, in the written claim against the carrier , request that a 'short-landing' certificate be issued. If it appears that a whole shipment has been lost, a 'non-delivery' certificate should be requested in writing if an arrival notification is not received from the carrier within 14 days from the shipment's expected arrival.
-32. If the shipment was insured through the United Nations, either in New Y ork, Geneva or  V ienna,  the  staf f  member  should  follow  the  instructions  received  from  the corresponding of fice regarding claim procedures.
-33. If the staf f member's shipment was not insured through the United Nations, the staf f member should contact the insurance company that insured the shipment.
-
----
-
-## Chunk 50_n9936699-27
-- **Source:** 50_n9936699.pdf
-- **Page:** 7
-- **Headings:** Settlement of claims
-
-Settlement of claims
-34. Irrespective of whether or not insurance has been arranged through the United Nations, it is the staf f member's personal responsibility to make sure that all documents required for an insurance claim are obtained and submitted to the insurance company . Failure to follow the procedures described in paragraphs 28, 29, 30 and the instructions
-ST/IC/1999/99
-8
-
----
-
-## Chunk 50_n9936699-28
-- **Source:** 50_n9936699.pdf
 - **Page:** 8
 - **Headings:** Settlement of claims
 
 Settlement of claims
-- referred to in paragraph 31 in a timely manner may render a claim unacceptable. Inquiries regarding the status of a claim should be addressed by the staf f   member directly to the insurance company or its local agent. However ,   in cases where the insurance has been arranged by the United Nations and settlements appear to have been unduly delayed or other dif ficulties are experienced with the insurance company ,   the United Nations will render assistance to the staf f   member upon request. 35. Claims are payable at the rate of exchange in ef fect at the time of settlement. Payments in connection with an insurance claim may be received from the carrier or the insur ance company . In all cases where payments are received from a carrier , the insurance company must be notified through the United Nations of fice or the insurance company's agent that processed the claim, so that the amount of the insurance settlement may be adjusted to reflect the payment received and avoid duplication. If duplicate payments are received, reimbursement must be made to the insurance company .
+render assistance to the staff member upon request. received, reimbursement must be made to the insurance company.
 
 ---
 
@@ -18090,26 +18074,25 @@ Section 1 Purpose and scope
 Section 2 United Nations Values and Behaviours Framework
 - 2.1 The values and behaviours better reflect the vision of the organizational culture for the next decade.
 - 2.2 The United Nations Values and Behaviours Framework comprises the following four values:
-- (a) Inclusion . Take action to create an environment of dignity and respect for all,  regardless  of  age,  culture,  disability,  ethnicity,  gender,  gender  identity,  gender expression, geography, grade, language, nationality, racial identity, religion, sex, sex characteristics, sexual orientation, social origin or any other aspect of identity;
-- (b) Integrity .  Act ethically, demonstrating the standards of conduct of international civil servants 2 including, but not limited to, probity, impartiality, fairness, honesty and truthfulness in all matters affecting their work and status as international
+3. (a) Inclusion . Take action to create an environment of dignity and respect for all,  regardless  of  age,  culture,  disability,  ethnicity,  gender,  gender  identity,  gender expression, geography, grade, language, nationality, racial identity, religion, sex, sex characteristics, sexual orientation, social origin or any other aspect of identity;
+4. (b) Integrity .  Act ethically, demonstrating the standards of conduct of international civil servants 2 including, but not limited to, probity, impartiality, fairness, honesty and truthfulness in all matters affecting their work and status as international
 __________________
 1    Available at https://iseek.un.org/system/files/english-values_and_behaviours.pdf.
-2 This includes the values, principles and standards applicable to international civil servants set out in the 'Standards of conduct for the international civil service' and the Staff Regulations and Rules of the United Nations.
 
 ---
 
 ## Chunk 6_n2426800-4
 - **Source:** 6_n2426800.pdf
-- **Page:** 2
+- **Page:** 1
 - **Headings:** Section 2 United Nations Values and Behaviours Framework
 
 Section 2 United Nations Values and Behaviours Framework
+2 This includes the values, principles and standards applicable to international civil servants set out in the 'Standards of conduct for the international civil service' and the Staff Regulations and Rules of the United Nations.
 ST/SGB/2024/4
 2/2
 - civil  servants,  and  taking  prompt  action  in  case  of  witnessing  unprofessional  or unethical behaviour, or any other behaviour not aligned with such standards;
 (c) Humility . Demonstrate self-awareness and willingness to learn from others; (d) Humanity .  Act according to the purposes and principles of the United Nations.
 - 2.3 These values are enabled by five behaviours:
-(a) Connect  and  collaborate .  Build  positive  relationships  with  others  to advance the work of the United Nations and work coherently as one United Nations; (b) Analyse and plan . Seek out and use data from a wide range of sources to understand problems, inform decision-making, propose evidence-based solutions and plan action; (c) Deliver results with positive impact . Hold oneself and others accountable for delivering results and making a positive difference to the people and causes that the United Nations serves; (d) Learn and develop . Pursue own learning and development and contribute to the learning and development of others; (e) Adapt and innovate .  Demonstrate  flexibility,  agility  and  the  ability  to think and act in novel ways.
 
 ---
 
@@ -18119,6 +18102,7 @@ ST/SGB/2024/4
 - **Headings:** Section 2 United Nations Values and Behaviours Framework
 
 Section 2 United Nations Values and Behaviours Framework
+(a) Connect  and  collaborate .  Build  positive  relationships  with  others  to advance the work of the United Nations and work coherently as one United Nations; (b) Analyse and plan . Seek out and use data from a wide range of sources to understand problems, inform decision-making, propose evidence-based solutions and plan action; (c) Deliver results with positive impact . Hold oneself and others accountable for delivering results and making a positive difference to the people and causes that the United Nations serves; (d) Learn and develop . Pursue own learning and development and contribute to the learning and development of others; (e) Adapt and innovate .  Demonstrate  flexibility,  agility  and  the  ability  to think and act in novel ways.
 - 2.4 The  United  Nations  Values  and  Behaviours  Framework  will  progressively replace the Secretary-General's bulletin entitled 'Organizational competencies for the future' (ST/SGB/1999/15). The United Nations Values and Behaviours Framework is applicable to the Performance Management and Development System, and will in the future apply in relation to any administrative issuance in which it may be expressly stipulated that the United Nations Values and Behaviours Framework is applicable to the scope of that issuance.
 
 ---
@@ -18424,8 +18408,8 @@ The  Secretary-General  promulgates  the  following  with  respect  to  the  Sta
 
 Section 1 Revised edition of the Staff Regulations and Rules
 - 1.1 By  its  resolution  78/275,  the  General  Assembly  approved  the  following amendments to the Staff Regulations and annexes thereto:
-- (a) Editorial changes  were  made  to simplify and streamline the Staff Regulations, to improve the user-friendliness and clarity of the text, and to eliminate duplication;
-- (b) New regulation  1.3  on  employment  and  accessibility  for  staff  members with  disabilities  was  added.  This  new  regulation  is  introduced  under article I (Duties, obligations and privileges). The regulation complies with General  Assembly  resolution 73/273  and  is  based  on  the  elements currently included in the Secretary-General's bulletin on employment and accessibility  for  staff  members  with  disabilities  in  the  United  Nations Secretariat (ST/SGB/2014/3);
+2. (a) Editorial changes  were  made  to simplify and streamline the Staff Regulations, to improve the user-friendliness and clarity of the text, and to eliminate duplication;
+3. (b) New regulation  1.3  on  employment  and  accessibility  for  staff  members with  disabilities  was  added.  This  new  regulation  is  introduced  under article I (Duties, obligations and privileges). The regulation complies with General  Assembly  resolution 73/273  and  is  based  on  the  elements currently included in the Secretary-General's bulletin on employment and accessibility  for  staff  members  with  disabilities  in  the  United  Nations Secretariat (ST/SGB/2014/3);
 
 ---
 
@@ -18435,8 +18419,8 @@ Section 1 Revised edition of the Staff Regulations and Rules
 - **Headings:** Section 1 Revised edition of the Staff Regulations and Rules
 
 Section 1 Revised edition of the Staff Regulations and Rules
-- (c) In regulation 3.2 (a), flexibility was introduced to allow the payment of tuition for the teaching of the mother tongue of either parent to a dependent child, irrespective of whether the parent whose mother tongue is taught is a staff member. The entitlement remains limited to the payment of tuition for  the  teaching  of  only  one  mother  tongue.  The  eligibility  criterion according to which the staff member must be serving in a country whose language is different from the staff member's own language remains;
-- (d) New regulation 5.1 on hours of work and official holidays was added in order  to  group  all  provisions  relating  to  attendance  and  leave  under article V  of  the  Staff  Regulations  and  chapter  V  of  the  Staff  Rules,  by moving  text  from  the  previous  staff  regulation  1.3  to  the  new  staff regulation  5.1. Accordingly,  the  title  of  article  V  was  amended  to  read 'Attendance and leave', rather than referring only to two types of leave (annual and special leave, as reflected in the previous article V);
+4. (c) In regulation 3.2 (a), flexibility was introduced to allow the payment of tuition for the teaching of the mother tongue of either parent to a dependent child, irrespective of whether the parent whose mother tongue is taught is a staff member. The entitlement remains limited to the payment of tuition for  the  teaching  of  only  one  mother  tongue.  The  eligibility  criterion according to which the staff member must be serving in a country whose language is different from the staff member's own language remains;
+5. (d) New regulation 5.1 on hours of work and official holidays was added in order  to  group  all  provisions  relating  to  attendance  and  leave  under article V  of  the  Staff  Regulations  and  chapter  V  of  the  Staff  Rules,  by moving  text  from  the  previous  staff  regulation  1.3  to  the  new  staff regulation  5.1. Accordingly,  the  title  of  article  V  was  amended  to  read 'Attendance and leave', rather than referring only to two types of leave (annual and special leave, as reflected in the previous article V);
 
 ---
 
@@ -23449,8 +23433,8 @@ Section 8 End-of-cycle performance review
 
 Section 9 Rating system Overall performance rating
 - 9.1 Staff may be given one of the following four overall ratings:
-- (a) Exceeds performance expectations; (b) Successfully meets performance expectations; (c) Partially meets performance expectations;
-- (d) Does not meet performance expectations.
+2. (a) Exceeds performance expectations; (b) Successfully meets performance expectations; (c) Partially meets performance expectations;
+3. (d) Does not meet performance expectations.
 - 9.2 A rating of 'exceeds performance expectations' should be considered in cases in  which  the  staff  member  has  surpassed  the  defined  success  criteria  and/or performance expectations for the majority of the goals, key results and achievements, has  continually  gone  beyond  expectations  or  has  significantly  surpassed  success criteria  and/or  performance  expectations  in  quantity  and  quality  during  the  cycle, including demonstrating the values and behaviours, as applicable.
 - 9.3 A rating of 'successfully meets performance expectations' should be considered in  cases  in  which  the  staff  member  has  fully  achieved  the  defined  success  criteria and/or  performance  expectations  for  the  majority  of  the  goals,  key  results  and achievements during the cycle, including in demonstrating the values and behaviours, as applicable.
 

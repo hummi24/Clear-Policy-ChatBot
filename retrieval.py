@@ -17,8 +17,10 @@ below), the graph skips straight to a fixed "not covered by these documents"
 response instead of asking the LLM to answer from irrelevant chunks. Then,
 right after the Retrieval Grader: if the chunks *are* in scope but the LLM
 judges them insufficient to actually answer the question, the graph loops
-back to the Query Planner (up to MAX_RETRIEVAL_RETRIES times) so it can try
-different search queries, instead of pushing ahead with a weak answer.
+back to the Query Planner (up to MAX_RETRIEVAL_RETRIES times), passing along
+the grader's stated reason and every query already tried, so the retry
+writes genuinely different search queries instead of repeating the same
+ones and pushing ahead with a weak answer.
 
 Policy Dependency Mapper runs after the Answer Generator (not before it)
 because it works off the documents the answer actually cited
@@ -121,11 +123,13 @@ OLLAMA_CLOUD_URL = "https://ollama.com"
 class ChatState(TypedDict):
     query: str                    # the user's question
     chat_history: list[dict]      # prior turns in this session: [{"role": "user"/"assistant", "content": ...}, ...], most recent last
-    search_queries: list[str]     # targeted searches written by the query planner node
+    search_queries: list[str]     # targeted searches written by the query planner node on this attempt
+    tried_queries: list[str]      # every search query written across all attempts so far, so a retry avoids repeating one
     retrieved_chunks: list[dict]  # chunks found by the retriever node
     best_distance: float | None   # closest semantic match distance (lower = more similar); None if no semantic hits at all
     retrieval_attempts: int       # how many times retrieval has been graded (caps the query-planner retry loop)
     retrieval_good: bool          # whether the retrieval grader judged retrieved_chunks sufficient to answer
+    grader_feedback: str          # retrieval grader's one-sentence reason the last attempt fell short (empty if it passed, or on the first attempt)
     related_policies: list[str]   # other documents whose centroid is closest to the cited sources' centroids
     llm_answer: str               # answer written by the LLM from the chunks
     used_sources: list[dict]      # sources the LLM actually cited inline: [{"source": ..., "page": ..., "number": ...}]
@@ -233,16 +237,35 @@ like "it", or a follow-up like "what about enforcement?") - each search
 query you write should still be a self-contained phrase that would make
 sense on its own, not one that depends on that prior context.
 
+If the user message tells you a previous attempt's queries did not retrieve
+enough, and lists what was already tried and why the retrieval grader
+rejected it, write queries that target what was missing instead of
+repeating any of the ones already tried.
+
 Output ONLY the queries, one per line, with no numbering, bullets, quotes,
 or extra commentary.
 """
 
 def query_planner_node(state: ChatState) -> dict:
     query = state["query"]
+    tried_queries = state.get("tried_queries", [])
+    grader_feedback = state.get("grader_feedback", "")
 
     messages = [{"role": "system", "content": QUERY_PLANNER_SYSTEM_PROMPT}]
     messages.extend(state.get("chat_history", []))
-    messages.append({"role": "user", "content": f"User question: {query}"})
+
+    user_content = f"User question: {query}"
+    if tried_queries:
+        tried_list = "\n".join(f"- {q}" for q in tried_queries)
+        user_content += (
+            "\n\nA previous attempt already tried these search queries and "
+            f"they did not retrieve enough to answer the question:\n{tried_list}"
+        )
+        if grader_feedback:
+            user_content += f"\n\nThe retrieval grader said what was missing: {grader_feedback}"
+        user_content += "\n\nWrite different queries this time - do not repeat any of the ones above."
+
+    messages.append({"role": "user", "content": user_content})
 
     response = get_llm().invoke(messages)
 
@@ -260,7 +283,7 @@ def query_planner_node(state: ChatState) -> dict:
     if query not in planned:
         planned.append(query)
 
-    return {"search_queries": planned}
+    return {"search_queries": planned, "tried_queries": tried_queries + planned}
 
 
 # --- 3. Node 2: Retriever -----------------------------------------------------
@@ -404,25 +427,32 @@ taken together, contain enough relevant content to actually answer the
 question - not just related keywords or a similar topic, but real content
 that addresses it.
 
-Respond with exactly one line, in this exact format:
+Respond in exactly this format:
 
 GOOD: yes
 
 or
 
 GOOD: no
+REASON: <one short sentence on what specific information is missing, so a follow-up search can target it>
 
-Do not explain your reasoning.
+Only include the REASON line when GOOD is no. Do not add any other
+commentary.
 """
 
 GOOD_PATTERN = re.compile(r"GOOD:\s*(yes|no)", re.IGNORECASE)
+REASON_PATTERN = re.compile(r"REASON:\s*(.+)", re.IGNORECASE)
 
 def retrieval_grader_node(state: ChatState) -> dict:
     chunks = state["retrieved_chunks"]
     attempts = state["retrieval_attempts"] + 1
 
     if not chunks:
-        return {"retrieval_good": False, "retrieval_attempts": attempts}
+        return {
+            "retrieval_good": False,
+            "retrieval_attempts": attempts,
+            "grader_feedback": "No chunks were retrieved at all.",
+        }
 
     excerpts = "\n\n".join(
         f"[{i}] {chunk['text']}" for i, chunk in enumerate(chunks, start=1)
@@ -437,7 +467,12 @@ def retrieval_grader_node(state: ChatState) -> dict:
     match = GOOD_PATTERN.search(response.content)
     good = bool(match) and match.group(1).lower() == "yes"
 
-    return {"retrieval_good": good, "retrieval_attempts": attempts}
+    feedback = ""
+    if not good:
+        reason_match = REASON_PATTERN.search(response.content)
+        feedback = reason_match.group(1).strip() if reason_match else ""
+
+    return {"retrieval_good": good, "retrieval_attempts": attempts, "grader_feedback": feedback}
 
 
 # --- 3e. Routing: is the retrieval good enough? ---------------------------------
@@ -758,10 +793,12 @@ if __name__ == "__main__":
             "query": query,
             "chat_history": trim_history(chat_history),
             "search_queries": [],
+            "tried_queries": [],
             "retrieved_chunks": [],
             "best_distance": None,
             "retrieval_attempts": 0,
             "retrieval_good": False,
+            "grader_feedback": "",
             "related_policies": [],
             "llm_answer": "",
             "used_sources": [],

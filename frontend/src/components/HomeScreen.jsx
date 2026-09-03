@@ -50,7 +50,7 @@ export default function HomeScreen({ onGoChat, onGoDash }) {
           <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               <span className="tag tag-neutral">Staff rules</span>
-              <span className="tag tag-neutral">Travel &amp; DSA</span>
+              <span className="tag tag-neutral">Travel</span>
               <span className="tag tag-neutral">Procurement</span>
             </div>
             <button className="btn btn-primary" onClick={onGoChat} style={{ gap: 10 }}>
